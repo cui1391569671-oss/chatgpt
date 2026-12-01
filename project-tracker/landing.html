@@ -3167,7 +3167,7 @@ body.modern-project.shadcn-controls .table-wrapper,body.modern-project.shadcn-co
 body.shadcn-controls dialog[data-ui-dialog] {
   display: none;
 }
-body.shadcn-controls [data-ui-portal] dialog[data-ui-dialog][open] {
+body.shadcn-controls [data-ui-portal] dialog[data-ui-dialog]:is([open],[data-ui-dialog-closing]) {
   display: block;
   position: static;
   inset: auto;

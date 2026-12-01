@@ -16,6 +16,7 @@ test('seasonal outfit suggestions only use eligible items and require a complete
  const clothes=[clothing('t','top'),clothing('b','bottom'),clothing('coat','outer',['winter']),clothing('shoe','shoes')];
  assert.equal(JSON.stringify(fn(clothes,'spring')),JSON.stringify(['t','b','shoe']));assert.equal(fn(clothes,'winter').length,0);
  assert.equal(JSON.stringify(fn([clothing('dress','dress',['summer']),clothing('coat','outer',['summer'])],'summer')),JSON.stringify(['dress']));
+ assert.deepEqual([...fn([clothing('shirt','shortSleeve',['summer']),clothing('pants','bottom',['summer'])],'summer')],['shirt','pants']);
 });
 test('cloud photo upload stays authenticated, checks origin and serves uploaded bytes',async()=>{
  const photos=new Map();const env={TRACKER_USER:'u',TRACKER_PASSWORD:'p',DB:{prepare(sql){let args;return {bind(...a){args=a;return this;},async run(){if(sql.startsWith('INSERT'))photos.set(args[0],args[1]);return {};},async first(){return photos.has(args[0])?{bytes:photos.get(args[0])}:null;}};}}};
