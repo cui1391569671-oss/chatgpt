@@ -5,6 +5,7 @@ const calendarTimeSelect=createCalendarTimeSelect();
 import {useEventGesture,EventBar,GestureScope} from './event-gesture.jsx';
 import React,{useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {createPortal} from 'react-dom';
 import {IlamyCalendar,useIlamyCalendarContext,defaultTranslations,dayjs} from '@ilamy/calendar';
 import {recurrencePlugin} from '@ilamy/calendar/plugins/recurrence';
 import {createAgendaView} from '@ilamy/calendar/plugins/agenda';
@@ -31,17 +32,33 @@ function entries(options){
  return events;
 }
 function Observer({controller,onEditing,options}){const api=useIlamyCalendarContext();useLayoutEffect(()=>{controller.api=api;onEditing(api.isEventFormOpen);if(!api.isEventFormOpen){controller.formInitial=undefined;controller.formDirty=false;controller.uploading=false;}controller.focus.update(api.isEventFormOpen);bindCalendarControls(document.getElementById('workspaceCalendar'));queueMicrotask(()=>options.onIdle?.());for(const cell of document.querySelectorAll('[class*=ilamy-date-]')){const key=[...cell.classList].find(x=>x.startsWith('ilamy-date-'))?.slice(11),holiday=key&&options.holiday(key);if(holiday){cell.title=holiday.label;cell.dataset.holiday=holiday.name+' · '+(holiday.type==='work'?'班':holiday.type==='rest'?'休':'节');cell.dataset.holidayShort=holiday.type==='work'?'班':holiday.type==='rest'?'休':'节';}}},[api]);return null;}
-function PageCalendarHeader({disabled,controller}){
+function PageCalendarHeader({disabled,controller,selectedDay,clearSelection,openSource}){
  const api=useIlamyCalendarContext(),controls=useRef(null);
  const latest=useRef(null);
- const props={date:api.currentDate.format('YYYY-MM-DD'),view:api.view,disabled,onDate:value=>api.setCurrentDate(dayjs.tz(value+'T09:00','Asia/Shanghai')),onView:value=>api.setView(value),previous:()=>api.prevPeriod(),next:()=>api.nextPeriod(),today:()=>api.today(),create:()=>{controller.focus.capture(document.activeElement);api.openEventForm();}};
+ const props={date:api.currentDate.format('YYYY-MM-DD'),view:api.view,disabled,onDate:value=>api.setCurrentDate(dayjs.tz(value+'T09:00','Asia/Shanghai')),onView:value=>api.setView(value),previous:()=>api.prevPeriod(),next:()=>api.nextPeriod(),today:()=>{clearSelection();api.today();},create:()=>{controller.focus.capture(document.activeElement);api.openEventForm(selectedDay?{start:selectedDay.hour(9),end:selectedDay.hour(10)}:undefined);}};
  latest.current=props;
  useLayoutEffect(()=>{
   const stopWaiting=whenWorkspaceToolbarReady(host=>{controls.current=window.WorkspaceCalendarControls.mount(host,latest.current);});
   return()=>{stopWaiting();const current=controls.current;controls.current=null;if(current)queueMicrotask(()=>current.dispose());};
  },[]);
  useLayoutEffect(()=>{controls.current?.update(props);});
- return null;
+ const panel=document.getElementById('calendarSelectedDay');
+ useLayoutEffect(()=>{
+  if(!panel)return;
+  panel.hidden=!selectedDay;
+  const today=panel.nextElementSibling;
+  if(today)today.hidden=!!selectedDay;
+  return()=>{panel.hidden=true;if(today)today.hidden=false;};
+ },[panel,selectedDay]);
+ if(!panel||!selectedDay)return null;
+ const events=api.getEventsForDateRange(selectedDay,selectedDay.endOf('day'));
+ return createPortal(<section className="calendar-today-panel">
+  <header className="card-head"><h2>{selectedDay.format('M月D日')} · 当日安排</h2><button type="button" className="btn" onClick={clearSelection}>返回今日安排</button></header>
+  {events.length?<ul>{events.map(event=><li key={event.id+'-'+event.start.valueOf()}><button type="button" className="btn" onClick={()=>{
+   if(event.data?.source){openSource(event.data.source,event.data.recordId);return;}
+   controller.focus.capture(document.activeElement);api.openEventForm(event);
+  }}>{event.allDay?'全天':event.start.tz('Asia/Shanghai').format('HH:mm')} · {event.title}</button></li>)}</ul>:<p>当天暂无日程，可用工具栏的加号添加。</p>}
+ </section>,panel);
 }
 function CalendarFormState({context,controller,scope}){
  useLayoutEffect(()=>{
@@ -56,6 +73,7 @@ function CalendarFormState({context,controller,scope}){
  }}/>;
 }
 function CalendarApp({options,controller}){
+ const [selectedDay,setSelectedDay]=useState(null);
  const gesture=useEventGesture(controller);controller.onGestureIdle=()=>options.onIdle?.();
  const appPlugins=useMemo(()=>[...plugins,
   {name:'workbench-agenda',views:[{...agendaView,component:()=><CalendarAgenda openSource={options.openSource} focus={controller.focus}/>} ]},
@@ -84,7 +102,7 @@ function CalendarApp({options,controller}){
   {pending&&<p role="status" className="ilamy-status">正在保存日程…</p>}
   {failure&&<section role="alert" className="ilamy-failure"><p>{failure.error} 修改暂留本页，尚未保存：{failure.mutation.event.title}</p><button type="button" onClick={()=>commit(failure.mutation)}>重试保存</button><button type="button" onClick={()=>{setFailure(null);restore();}}>放弃本次修改</button></section>}
   <div className="ilamy-calendar-box" inert={pending||failure?true:undefined}>
-   <IlamyCalendar headerComponent={<PageCalendarHeader disabled={!!(pending||failure)} controller={controller}/>} events={events} plugins={appPlugins} initialDate={dayjs.tz((options.anchor||options.selectedDate)+'T09:00','Asia/Shanghai')} initialView={controller.view} locale="zh-cn" translations={translations} timezone="Asia/Shanghai" firstDayOfWeek="sunday" timeFormat="24-hour" slotDuration={30} scrollTime="08:00" dayMaxEvents={3} onEventsChange={onMutation} onViewChange={value=>{if(controller.view!==value)controller.scrollToStart();controller.view=value;}} onDateChange={date=>{const anchor=date.format('YYYY-MM-DD');if(controller.anchor!==anchor)controller.scrollToStart();controller.anchor=anchor;}} renderEvent={(event,segment)=>event.data?.source?<button type="button" title={event.title} aria-label={event.title} className={'ilamy-source-event '+(event.data?.done?'ilamy-completed-event':'')} style={{backgroundColor:event.backgroundColor,color:event.color}} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();options.openSource(event.data.source,event.data.recordId);}}>{!event.allDay&&event.start.tz('Asia/Shanghai').format('HH:mm')+' '}{event.title}</button>:React.createElement(EventBar,{event,segment,controller,gesture})} getCellClassName={info=>{const date=info.start.tz('Asia/Shanghai'),key=date.format('YYYY-MM-DD'),holiday=options.holiday(key);return 'ilamy-date-'+key+(holiday?' ilamy-holiday-'+holiday.type:'');}}/>
+   <IlamyCalendar headerComponent={<PageCalendarHeader disabled={!!(pending||failure)} controller={controller} selectedDay={selectedDay} clearSelection={()=>setSelectedDay(null)} openSource={options.openSource}/>} events={events} plugins={appPlugins} initialDate={dayjs.tz((options.anchor||options.selectedDate)+'T09:00','Asia/Shanghai')} initialView={controller.view} locale="zh-cn" translations={translations} timezone="Asia/Shanghai" firstDayOfWeek="sunday" timeFormat="24-hour" slotDuration={30} scrollTime="08:00" dayMaxEvents={3} onCellClick={options.scope==='work'?info=>{setSelectedDay(info.start.tz('Asia/Shanghai').startOf('day'));}:undefined} onEventsChange={onMutation} onViewChange={value=>{if(controller.view!==value)controller.scrollToStart();controller.view=value;}} onDateChange={date=>{const anchor=date.format('YYYY-MM-DD');if(controller.anchor!==anchor)controller.scrollToStart();controller.anchor=anchor;}} renderEvent={(event,segment)=>event.data?.source?<button type="button" title={event.title} aria-label={event.title} className={'ilamy-source-event '+(event.data?.done?'ilamy-completed-event':'')} style={{backgroundColor:event.backgroundColor,color:event.color}} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.preventDefault();e.stopPropagation();options.openSource(event.data.source,event.data.recordId);}}>{!event.allDay&&event.start.tz('Asia/Shanghai').format('HH:mm')+' '}{event.title}</button>:React.createElement(EventBar,{event,segment,controller,gesture})} getCellClassName={info=>{const date=info.start.tz('Asia/Shanghai'),key=date.format('YYYY-MM-DD'),holiday=options.holiday(key);return 'ilamy-date-'+key+(holiday?' ilamy-holiday-'+holiday.type:'');}}/>
   </div>
   <div className="ilamy-reading-tools"><span className="ilamy-help">北京时间</span><button type="button" data-workspace-icon="list" aria-label="查看完整日程列表" disabled={pending||!!failure} onClick={()=>{controller.api?.setView('agenda');controller.scrollToStart();}}>查看完整日程列表</button></div>
  </div>;

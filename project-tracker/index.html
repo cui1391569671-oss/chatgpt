@@ -2639,6 +2639,10 @@ thead th {
 
 .issue-table-summary{padding:var(--space-6) 0;font-size:14px}
 
+.table-wrapper:has(.issue-empty){flex:0 0 auto;min-height:0}
+.table-wrapper:has(.issue-empty) :is(thead,.issue-table-summary){display:none}
+.issue-empty > button{display:block;margin:var(--space-3) auto 0}
+
 /* Canonical workspace layout and materials. Edit owners here; do not append override sheets. */
 :root {
   color-scheme: light;
@@ -6037,7 +6041,7 @@ function renderTable(){
    row.append(complete,task,state,date);tbody.append(row);
   }
  }
- if(!grouped.size){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='issue-empty';td.textContent=ready?'暂无待跟进的问题。':'正在读取项目问题…';tr.append(td);tbody.append(tr);}
+ if(!grouped.size){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=4;td.className='issue-empty';td.textContent=ready?'暂无待跟进的问题。':'正在读取项目问题…';if(ready){const add=document.createElement('button');add.type='button';add.className='btn primary';add.textContent='添加问题';add.onclick=()=>{if(!conflicted&&!saving&&!unresolvedPending)showAddModal();};td.append(add);}tr.append(td);tbody.append(tr);}
  if(scroll&&position){scroll.scrollTop=position.top;scroll.scrollLeft=position.left;}
 }
 const issueFields=['task','plannedDate','status','reason','note'];

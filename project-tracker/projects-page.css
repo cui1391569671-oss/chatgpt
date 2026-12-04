@@ -726,3 +726,7 @@ thead th {
 /* Page-owned filter layout; shared WorkspaceSegment owns keyboard/selection. */
 
 .issue-table-summary{padding:var(--space-6) 0;font-size:14px}
+
+.table-wrapper:has(.issue-empty){flex:0 0 auto;min-height:0}
+.table-wrapper:has(.issue-empty) :is(thead,.issue-table-summary){display:none}
+.issue-empty > button{display:block;margin:var(--space-3) auto 0}
