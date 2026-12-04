@@ -1,7 +1,6 @@
 import {syncDida} from './dida-sync.mjs';
 import {syncDidaCalendar,didaCalendarStatus} from './dida-calendar-sync.mjs';
 import {inspectDidaConnection,sendDidaTest,updateDidaTestReminder} from './dida-connection.mjs';
-import {barkRoute,runBark} from './bark.mjs';
 import {deepseekRoute} from './deepseek.mjs';
 import {validBeautyRecords} from './beauty-records.mjs';
 import {validMaintenanceFrequency} from './maintenance-schedule.mjs';
@@ -151,7 +150,6 @@ async function fetchRoute(request,env,ctx){
    return json({error:'需要登录'},401);
   }
   try{
-   if(url.pathname==='/api/account/bark'||url.pathname.startsWith('/api/account/bark/'))return await barkRoute(request,env);
    if(['/api/ai/status','/api/ai/conversations','/api/ai/chat'].includes(url.pathname))return await deepseekRoute(request,env,ctx);
    if(url.pathname==='/api/daily-sentence'){
     if(request.method!=='GET')return json({error:'Method not allowed'},405);
@@ -349,10 +347,10 @@ export default {
  },
  async scheduled(event,env,ctx){
   if(event.cron==='*/5 * * * *'){
+   if(!env.DIDA_API_TOKEN)return;
    const sources=Promise.all([readState(env.DB),readDingtalkCalendar(env)]);
-   ctx.waitUntil(sources.then(([state,external])=>runBark(env,state,external.stale?[]:external.events)));
-   if(env.DIDA_API_TOKEN)ctx.waitUntil(sources.then(([state])=>syncDida(env,state)));
-   if(env.DIDA_API_TOKEN)ctx.waitUntil(sources.then(async ([state,external])=>{
+   ctx.waitUntil(sources.then(([state])=>syncDida(env,state)));
+   ctx.waitUntil(sources.then(async ([state,external])=>{
     const report=await syncDidaCalendar(env,state,external);
     if(report.failed)throw new Error('Dida calendar sync had unconfirmed operations: '+report.failed);
    }));
