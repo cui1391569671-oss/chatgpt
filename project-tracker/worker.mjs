@@ -40,7 +40,7 @@ import {sessionValid,sessionCookie,authRoute,loginResponse,authenticationAttempt
 import {mediaImageRoute} from './media-image.mjs';
 import {photographyRoute} from './photography-route.mjs';
 import {findGameCover,findMediaCover,findAnimeCover,findMovieCovers} from './game-covers.mjs';
-import {HTML,WORKBENCH,FAVICON} from './pages.mjs';
+import {WORKBENCH,FAVICON} from './pages.mjs';
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const upgradedBasicSessions=new WeakMap();
 async function authorized(request,env){
@@ -136,7 +136,7 @@ async function fetchRoute(request,env,ctx){
   const url=new URL(request.url);
   if(url.pathname==='/robots.txt'&&request.method==='GET')return new Response('User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
   if(url.pathname==='/sitemap.xml'&&request.method==='GET')return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>',{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}});
-  if(url.pathname==='/'&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{Location:'/work','Cache-Control':'no-store'}});
+  if((url.pathname==='/'||url.pathname==='/projects'||(url.pathname==='/work'&&url.searchParams.get('view')==='projects'))&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{Location:'/work','Cache-Control':'no-store'}});
   if(url.pathname==='/favicon.svg'&&request.method==='GET')return new Response(FAVICON,{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
   if(url.pathname==='/api/project-core-information/push')return await projectCorePushRoute(request,env);
   if(url.pathname==='/api/project-plan/push')return await projectPlanPush(request,env);
@@ -146,7 +146,7 @@ async function fetchRoute(request,env,ctx){
   const auth=await authRoute(request,env);if(auth)return auth;
   const authorization=await authorized(request,env);if(authorization instanceof Response)return authorization;
   if(!authorization){
-   if(['/', '/work', '/personal', '/projects'].includes(url.pathname)&&request.method==='GET')return loginResponse(url.pathname+url.search,'',401);
+   if(['/work', '/personal'].includes(url.pathname)&&request.method==='GET')return loginResponse(url.pathname+url.search,'',401);
    return json({error:'需要登录'},401);
   }
   try{
@@ -182,10 +182,8 @@ async function fetchRoute(request,env,ctx){
    if(url.pathname==='/api/account/vault')return await personalVaultRoute(request,env);
    if(url.pathname==='/api/media/image')return await mediaImageRoute(request);
    if(['/api/media/search','/api/media/details'].includes(url.pathname))return await mediaSourcesRoute(request,env);
-   if(['/', '/work', '/personal', '/projects'].includes(url.pathname) && request.method==='GET'){
-    const embedded=url.pathname==='/projects'&&url.searchParams.get('embedded')==='1';
-    const projectHtml=embedded?HTML.replace('<body class="modern-project">','<body class="modern-project" data-project-embedded>'):HTML;
-    return new Response(url.pathname==='/projects'?projectHtml:WORKBENCH,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':embedded?'SAMEORIGIN':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff'}});
+   if(['/work', '/personal'].includes(url.pathname) && request.method==='GET'){
+    return new Response(WORKBENCH,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff'}});
    }
    if(url.pathname.startsWith('/api/note-images/'))return await noteImagesRoute(request,env);
    if(url.pathname.startsWith('/api/calendar-images/'))return await calendarImagesRoute(request,env);

@@ -30,7 +30,6 @@ test('validation and access control reject bad writes',async()=>{
  const cross=request('/api/workspace',{workspace,version:1});cross.headers.set('Origin','https://other.local');assert.equal((await worker.fetch(cross,e)).status,403);
  assert.equal((await worker.fetch(request('/api/workspace',{workspace:null,version:1}),e)).status,400);
 });
-test('home and project routes serve their own pages',async()=>{const e=env();const home=await worker.fetch(request('/'),e),project=await (await worker.fetch(request('/projects'),e)).text();assert.equal(home.status,302);assert.equal(home.headers.get('Location'),'/work');assert.match(project,/<title>项目问题跟进表/);assert.match(project,/返回工作台/);});
 
 test('workspace editing and deletion persist without changing projects',async()=>{
  const e=env();await worker.fetch(request('/api/workspace',{workspace,version:1}),e);
@@ -86,10 +85,12 @@ test('simultaneous work and personal saves merge without lost updates',async()=>
  assert.deepEqual(personal.workspace,workspace);assert.deepEqual(business.workspace,work);assert.equal(personal.version,2);assert.equal(business.version,2);
 });
 
-test('embedded project table stays authenticated and only allows same-origin framing',async()=>{
- const e=env();const r=await worker.fetch(request('/projects?embedded=1'),e);assert.equal(r.status,200);assert.equal(r.headers.get('X-Frame-Options'),'SAMEORIGIN');assert.match(await r.text(),/<body class="modern-project" data-project-embedded>/);const standalone=await worker.fetch(request('/projects'),e);assert.equal(standalone.headers.get('X-Frame-Options'),'DENY');assert.doesNotMatch(await standalone.text(),/<body[^>]*data-project-embedded/);
- assert.equal((await worker.fetch(new Request('https://test.local/projects?embedded=1'),e)).status,401);
- assert.equal((await worker.fetch(request('/projects'),e)).headers.get('X-Frame-Options'),'DENY');
+test('work page remains private and cannot mount the retired project iframe',async()=>{
+ const e=env();
+ const response=await worker.fetch(request('/work'),e);
+ assert.equal(response.status,200);
+ assert.equal(response.headers.get('X-Frame-Options'),'DENY');
+ assert.doesNotMatch(await response.text(),/<iframe[^>]+id="projectFrame"/);
 });
 
 test('personal game records survive reload and keep work space isolated',async()=>{

@@ -24,7 +24,7 @@ function mountWorkspaceCalendar(items,tasks,issues){
  if(!window.IlamyCalendarRuntime){host.innerHTML='<p class="form-error" role="alert">日历加载失败，请刷新页面重试。</p>';return;}
  workspaceCalendar=window.IlamyCalendarRuntime.mount(host,{scope,events:items,tasks,issues,externalEvents:scope==='work'?dingtalkEvents:[],projectName:displayProject,holiday:holidayInfo,selectedDate,view:workspaceCalendarView,anchor:workspaceCalendarAnchor,
   onIdle:()=>{openCalendarLink();if(calendarDeferredRender&&!isCalendarEditing()){calendarDeferredRender=false;if(view==='calendar')renderCalendar();else render();}},
-  openSource:(source,id)=>{if(source==='dingtalk'){showDingtalkEvent(id);return;}if(source==='projects'){view='projects';render();}else edit('tasks',id);},
+  openSource:(source,id)=>{if(source==='dingtalk'){showDingtalkEvent(id);return;}if(source==='projects'){showProjectCalendarDetails(id);return;}edit('tasks',id);},
   persist:async mutation=>{if(busy||!ready)return {ok:false,error:'云端暂不可用，请稍后重试。'};try{const next=structuredClone(state);next.events=applyCalendarMutation(state.events,mutation);const ok=await change(next,{renderPage:false});if(ok){refreshTodayTasks();renderTaskBadge();workspaceTasks?.update?.(state.tasks);}return {ok,error:saveError,events:ok?state.events:undefined};}catch(error){return {ok:false,error:error.message};}}
  });
  workspaceCalendar.host=host;
@@ -48,4 +48,21 @@ async function refreshDingtalkCalendar(){
 function showDingtalkEvent(id){
  const item=dingtalkEvents.find(event=>event.id===id)||todayTaskData?.items.find(event=>event.source==='dingtalk'&&event.id===id);if(!item)return;let dialog=$('dingtalkEventDetails');if(!dialog){dialog=document.createElement('dialog');dialog.id='dingtalkEventDetails';dialog.innerHTML='<h2></h2><p data-dingtalk-time></p><p data-dingtalk-location></p><p data-dingtalk-detail></p><p class="muted">来自钉钉主日历，请在钉钉中修改或取消。</p><button type="button">关闭</button>';document.body.append(dialog);dialog.querySelector('button').onclick=()=>dialog.close();}
  dialog.querySelector('h2').textContent=item.title;dialog.querySelector('[data-dingtalk-time]').textContent=(item.allDay?'全天 · ':'北京时间 · ')+item.start.replace('T',' ')+' 至 '+item.end.replace('T',' ');dialog.querySelector('[data-dingtalk-location]').textContent=item.location;dialog.querySelector('[data-dingtalk-detail]').textContent=item.detail;if(window.WorkspacePrimitives?.openDialog)window.WorkspacePrimitives.openDialog(dialog);else toast('详情组件尚未加载，请稍后重试。');
+}
+
+function showProjectCalendarDetails(id){
+ const item=projectCalendar.find(entry=>entry.id===id);
+ if(!item)return;
+ let dialog=$('projectCalendarDetails');
+ if(!dialog){
+  dialog=document.createElement('dialog');
+  dialog.id='projectCalendarDetails';
+  dialog.innerHTML='<h2></h2><p data-project-date></p><p data-project-detail></p><button type="button">关闭</button>';
+  document.body.append(dialog);
+  dialog.querySelector('button').onclick=()=>dialog.close();
+ }
+ dialog.querySelector('h2').textContent=item.title;
+ dialog.querySelector('[data-project-date]').textContent=displayProject(item.project)+' · '+item.date;
+ dialog.querySelector('[data-project-detail]').textContent=[item.reason?'原因：'+item.reason:'',item.note?'备注：'+item.note:''].filter(Boolean).join(' · ');
+ window.WorkspacePrimitives.openDialog(dialog);
 }

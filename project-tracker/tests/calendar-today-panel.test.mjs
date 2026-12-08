@@ -14,7 +14,7 @@ test('DingTalk rows open their read-only source details from the title',async()=
  await c.refreshTodayTasks();assert.match(node.innerHTML,/data-dingtalk-event="dd-1"/);assert.match(node.innerHTML,/钉钉会议/);assert.doesNotMatch(node.innerHTML,/data-edit=/);
 });
 
-test('standalone today plan keeps all source actions on titles and preserves details without duplicate controls',async()=>{
+test('standalone today plan keeps editable source actions and project issues read-only and preserves details without duplicate controls',async()=>{
  const {c,node}=setup(async()=>({ok:true,json:async()=>({date:'2026-11-02',items:[
   {id:'task',source:'tasks',title:'任务标题',time:'全天',status:'未完成',detail:'任务备注'},
   {id:'issue',source:'projects',title:'问题标题',time:'全天',status:'进行中',project:'项目名称'},
@@ -23,7 +23,8 @@ test('standalone today plan keeps all source actions on titles and preserves det
  ]})}));
  node.closest=()=>null;c.view='today';await c.refreshTodayTasks();
  assert.match(node.innerHTML,/data-edit="tasks" data-id="task">任务标题/);
- assert.match(node.innerHTML,/data-nav="projects">问题标题/);
+ assert.match(node.innerHTML,/<div class="row-title">问题标题<\/div>/);
+ assert.doesNotMatch(node.innerHTML,/data-nav="projects"/);
  assert.match(node.innerHTML,/data-today-calendar="2026-11-02">日程标题/);
  assert.match(node.innerHTML,/data-dingtalk-event="meeting">会议标题/);
  assert.match(node.innerHTML,/钉钉会议 · 只读/);assert.match(node.innerHTML,/任务备注/);assert.match(node.innerHTML,/项目名称/);
