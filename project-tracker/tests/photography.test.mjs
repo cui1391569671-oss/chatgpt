@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Miniflare} from 'miniflare';
 import {photographyRoute} from '../photography-route.mjs';
 import {photoFields,PHOTO_MAX_BYTES} from '../photography.mjs';
-import worker from './helpers/session-worker.mjs';
+
 import {workspaceNavigation,workspaceSiteNavigation,workspacePageMeta} from '../tasks-ui/src/workspace-page-meta.mjs';
 const jpeg=Buffer.from([255,216,1,255,217]).toString('base64');
 const photo=(changes={})=>({id:crypto.randomUUID(),title:'玄武湖日落',spot:'玄武湖',shotOn:'2026-11-03',note:'南京秋日',width:2400,height:1600,image:jpeg,thumbnail:jpeg,...changes});
@@ -18,15 +18,7 @@ test('photography has private navigation, Chinese metadata and strict fields',()
  for(const spot of ['日本·京都·鴨川','France · Paris · Seine','美国·纽约·中央公园'])assert.equal(photoFields(photo({spot})).spot,spot);
  assert.equal(photoFields(photo({spot:' '})),null);assert.equal(photoFields(photo({title:'x'.repeat(101)})),null);
 });
-test('photo APIs require login, personal scope, origin, JPEG and bounded requests',async t=>{
- const env=await fixture(t),p=photo();
- assert.equal((await worker.fetch(request('', 'POST',p),{...env,TRACKER_USER:'test',TRACKER_PASSWORD:'test-only'})).status,401);
- assert.equal((await photographyRoute(request('','GET',undefined,'work'),env)).status,403);
- assert.equal((await photographyRoute(request('','POST',p,'personal','https://other.local'),env)).status,403);
- for(const value of [null,{},photo({image:'not-base64'}),photo({thumbnail:Buffer.from('bad').toString('base64')}),photo({width:2401}),photo({shotOn:'2026-02-30'})])assert.equal((await photographyRoute(request('','POST',value),env)).status,400);
- assert.equal((await photographyRoute(request('','POST',photo({image:'x'.repeat(1500001)})),env)).status,413);
- assert.equal((await photographyRoute(request('/not-a-photo','GET'),env)).status,404);
-});
+
 test('atomic photo upload is idempotent; reads preserve image bytes and private caching',async t=>{
  const env=await fixture(t),p=photo();
  const first=await photographyRoute(request('','POST',p),env);assert.equal(first.status,200);

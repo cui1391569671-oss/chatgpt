@@ -12,7 +12,7 @@ test('reminder endpoint authenticates and requires an explicit valid scope',asyn
  const req=scope=>new Request('https://test.local/api/reminders'+scope,{headers:{Authorization:'Basic '+btoa('u:p')}});
  assert.equal((await worker.fetch(new Request('https://test.local/api/reminders?scope=work'),env)).status,401);
  assert.equal((await worker.fetch(req(''),env)).status,400);assert.equal((await worker.fetch(req('?scope=invalid'),env)).status,400);
- assert.deepEqual((await (await worker.fetch(req('?scope=personal'),env)).json()).tasks.map(t=>t.title),['私人游戏']);
+ assert.equal((await worker.fetch(req('?scope=personal'),env)).status,404);
 });
 
 const withAliases={...s,data:[{project:'P001 台湾桃园项目',task:'联调',plannedDate:'2026-10-10',status:'进行中',done:false,reason:'',note:''}],archive:[],priorities:{},workWorkspace:{tasks:[]},workspace:{tasks:[]}};

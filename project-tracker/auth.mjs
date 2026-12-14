@@ -7,6 +7,7 @@ export function safeNext(value){
  if(typeof value!=='string'||!value.startsWith('/')||value.startsWith('//')||value.includes('\\'))return '/work';
  const url=new URL(value,'https://workbench.invalid');
  if(url.origin!=='https://workbench.invalid'||!['/','/work','/personal','/projects'].includes(url.pathname))return '/work';
+ if(url.pathname==='/personal')return '/work';
  const params=new URLSearchParams();for(const key of ['view','task','event','date','source','issue','push']){const val=url.searchParams.get(key);if(val&&val.length<=500)params.set(key,val);}
  return url.pathname+(params.size?'?'+params:'');
 }

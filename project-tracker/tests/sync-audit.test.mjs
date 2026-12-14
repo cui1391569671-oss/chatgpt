@@ -3,17 +3,17 @@ function setup(){let payload={data:[{project:'A',task:'测试问题',plannedDate
 const request=(path,body)=>new Request('https://test.local'+path,{method:body?'POST':'GET',headers:{Authorization:'Basic '+btoa('u:p'),Origin:'https://test.local','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
 async function read(env,path='/api/state'){return (await worker.fetch(request(path),env)).json();}
 const task=(id)=>({id,title:id,dueDate:'2026-10-10',priority:'normal',detail:'',done:false});
-test('stale project page survives work/private saves, preserving notes, Drive bookmarks and reminder scope',async()=>{
+test('stale project page survives work saves, preserving notes, Drive bookmarks and reminder scope',async()=>{
  const {env}=setup(),base=await read(env);
  const work={tasks:[task('work')],notes:[{id:'n',title:'云端笔记',body:'保留',updatedAt:'2026-10-10T00:00:00Z'}],events:[],driveLinks:[{id:'d',title:'资料',description:'',url:'https://drive.google.com/drive/folders/a'}]};
  assert.equal((await worker.fetch(request('/api/workspace?scope=work',{workspace:work,version:1}),env)).status,200);
- assert.equal((await worker.fetch(request('/api/workspace?scope=personal',{workspace:{tasks:[task('private')],notes:[],events:[]},version:1}),env)).status,200);
+ assert.equal((await worker.fetch(request('/api/workspace?scope=personal',{workspace:{tasks:[task('private')],notes:[],events:[]},version:1}),env)).status,404);
  const local=structuredClone(base);local.data[0].plannedDate='2026-10-11';local.base=base;
  assert.equal((await worker.fetch(request('/api/state',local),env)).status,200);
  assert.deepEqual((await read(env,'/api/workspace?scope=work')).workspace,work);
  assert.equal((await read(env,'/api/project-calendar')).items[0].date,'2026-10-11');
  assert.deepEqual((await read(env,'/api/reminders?scope=work')).tasks.map(x=>x.dueDate),['2026-10-10','2026-10-11']);
- assert.deepEqual((await read(env,'/api/reminders?scope=personal')).tasks.map(x=>x.title),['private']);
+ assert.equal((await worker.fetch(request('/api/reminders?scope=personal'),env)).status,404);
  const latest=await read(env);latest.base=structuredClone(latest);latest.data[0].done=true;latest.data[0].status='已完成';assert.equal((await worker.fetch(request('/api/state',latest),env)).status,200);
  assert.equal((await read(env,'/api/project-calendar')).items.length,0);assert.equal((await read(env,'/api/reminders?scope=work')).tasks.length,1);
 });
@@ -45,10 +45,10 @@ test('workspace background refresh updates data but ignores responses racing a l
 test('all workspace collections survive round trips and concurrent project saves in their own space',async()=>{
  const {env}=setup(),projectBase=await read(env),image='/api/wardrobe-images/11111111-1111-4111-8111-111111111111';
  const personal={tasks:[task('private')],notes:[{id:'note',title:'笔记',body:'内容',updatedAt:'2026-10-10T00:00:00Z'}],events:[{id:'event',title:'日程',start:'2026-10-10T09:00',end:'',location:'',detail:''}],vocabulary:[{id:'word',word:'test'}],wardrobe:[{id:'shirt',name:'衬衫',category:'top',seasons:['spring'],color:'白色',image}],outfits:[{id:'outfit',name:'搭配',season:'spring',items:['shirt']}],driveLinks:[{id:'link',title:'文件',url:'https://docs.google.com/document/d/a/edit',description:''}]};
- assert.equal((await worker.fetch(request('/api/workspace?scope=personal',{workspace:personal,version:1}),env)).status,200);
+ assert.equal((await worker.fetch(request('/api/workspace?scope=work',{workspace:personal,version:1}),env)).status,200);
  const changed=structuredClone(projectBase);changed.base=projectBase;changed.data[0].note='修改问题';assert.equal((await worker.fetch(request('/api/state',changed),env)).status,200);
- assert.deepEqual((await read(env,'/api/workspace?scope=personal')).workspace,personal);assert.deepEqual((await read(env,'/api/workspace?scope=work')).workspace,{tasks:[],notes:[],events:[]});
- await worker.scheduled({},env,{waitUntil:async p=>await p});assert.deepEqual((await read(env,'/api/workspace?scope=personal')).workspace,personal);
+ assert.deepEqual((await read(env,'/api/workspace?scope=work')).workspace,personal);
+ await worker.scheduled({},env,{waitUntil:async p=>await p});assert.deepEqual((await read(env,'/api/workspace?scope=work')).workspace,personal);
 });
 
 test('cloud archive preserves latest record and workspace changes; repeated request adds no duplicate',async()=>{

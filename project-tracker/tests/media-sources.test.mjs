@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker from './helpers/session-worker.mjs';
+
 import {searchMediaSources,mediaSourceDetails} from '../media-sources.mjs';
-import {validMediaIdentity} from '../media-tracking.mjs';
+
 import {gameSearchTerms} from '../game-covers.mjs';
 const json=data=>Response.json(data);
 test('Steam-only game searches preserve Chinese aliases, distinct editions and provider IDs',async()=>{
@@ -32,13 +32,6 @@ test('missing configuration is explicit; Steam works without IGDB credentials an
  let calls=0;const missing=await searchMediaSources('movie','电影',{},async()=>{calls++;throw Error();});assert.equal(calls,0);assert.deepEqual(missing.candidates,[]);assert.match(missing.warnings[0],/TMDB.*未配置/);
  const fallback=await searchMediaSources('game','无主之地4',{},async()=>json({}));assert.equal(fallback.candidates[0].source,'steam');assert.equal(fallback.candidates[0].sourceId,'1285190');assert.deepEqual(fallback.warnings,[]);const failed=await searchMediaSources('game','Unknown game',{},async()=>{throw Error('network');});assert.deepEqual(failed.candidates,[]);assert.match(failed.warnings[0],/Steam.*不可用/);
  const result=await searchMediaSources('anime','测试',{MAL_CLIENT_ID:'test-mal'},async url=>{if(url.includes('myanimelist'))throw Error('secret-error');return json({data:[],total:0});});assert.ok(result.warnings.some(x=>x.includes('MyAnimeList')));assert.doesNotMatch(JSON.stringify(result),/secret-error/);
-});
-test('identity validation and authenticated routes prevent forged source queries and ID injection',async()=>{
- assert.equal(validMediaIdentity({mediaSource:'tmdb',mediaSourceId:'12',mediaType:'movie'}),true);assert.equal(validMediaIdentity({mediaSource:'tmdb',mediaSourceId:'12',mediaType:'game'}),false);assert.equal(validMediaIdentity({mediaSource:'igdb',mediaSourceId:'1; fields *;',mediaType:'game'}),false);assert.equal(validMediaIdentity({coverMode:'source'}),false);
- const env={TRACKER_USER:'u',TRACKER_PASSWORD:'p'},auth={Authorization:'Basic '+btoa('u:p')};
- for(const path of ['/api/media/search?type=movie&q=x','/api/media/details?type=movie&source=tmdb&id=1'])assert.equal((await worker.fetch(new Request('https://site.test'+path),env)).status,401);
- const invalid=await worker.fetch(new Request('https://site.test/api/media/details?type=game&source=igdb&id=1%3Bfields*',{headers:auth}),env);assert.equal(invalid.status,400);
- const unconfigured=await worker.fetch(new Request('https://site.test/api/media/search?type=movie&q=x',{headers:auth}),env);assert.equal(unconfigured.status,200);assert.match((await unconfigured.json()).warnings[0],/未配置/);
 });
 
 test('Chinese cover search tries the official English title and excludes unrelated recommendations',async()=>{

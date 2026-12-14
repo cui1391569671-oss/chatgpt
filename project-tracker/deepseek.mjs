@@ -78,7 +78,7 @@ export async function deepseekRoute(
   request,
   env,
   ctx,
-  { fetchModel = fetch } = {},
+  { fetchModel = fetch, scopeRestriction } = {},
 ) {
   const url = new URL(request.url),
     scope = url.searchParams.get("scope");
@@ -126,6 +126,8 @@ export async function deepseekRoute(
     if (!validChatInput(input))
       return json({ error: "请输入不超过 8000 字的问题" }, 400);
   }
+  if (scopeRestriction && (input?.scope ?? scope) !== scopeRestriction)
+    return json({ error: "空间无效" }, 404);
   await schema(env.DB);
   const owner = env.TRACKER_USER;
   if (request.method === "GET") {

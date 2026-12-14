@@ -8,18 +8,14 @@ import {readDingtalkCalendar,dingtalkCalendarPush} from './dingtalk-calendar.mjs
 import {validProjectShipping} from './project-shipping.mjs';
 import {validCheckin} from './checkin-records.mjs';
 import {WORKSPACE_CSP_REPORT_ONLY,cspReportRoute} from './security-policy.mjs';
-import {maintenanceAudit} from './maintenance-audit.mjs';
 import {assertProjectChanges} from './project-validation.mjs';
-import {readBoundedText,readBoundedBytes,RequestBodyLimitError} from './request-body.mjs';
+import {readBoundedText,RequestBodyLimitError} from './request-body.mjs';
 import {staticAssetResponse} from './static-assets.mjs';
 import {validGameTaskReference} from './game-task-links.mjs';
 import {projectCalendarItems} from './calendar-sources.mjs';
 import {todayTasks} from './today-tasks.mjs';
-import {dailySentence} from './daily-sentence.mjs';
 import {validEventImages,calendarImagesRoute,validNoteImages,noteImagesRoute} from './workspace-images.mjs';
 import {validRequirements} from './requirements.mjs';
-import {vocabularySyncStatus,vocabularyPushRoute} from './vocabulary-sheet.mjs';
-import {FITNESS_MEDIA} from './fitness-media.mjs';
 import {WALLPAPER} from './wallpaper-assets.mjs';
 import {validFitnessSession,validFitnessProfile} from './fitness.mjs';
 import {validPracticeSession} from './word-practice.mjs';
@@ -33,13 +29,8 @@ import {projectCorePushRoute} from './project-core-sync.mjs';
 import {projectPlanPush,projectPlanRead} from './project-plan-sync.mjs';
 import {personalVaultRoute} from './personal-vault.mjs';
 import {validMediaTracking} from './media-tracking.mjs';
-import {mediaSourcesRoute} from './media-sources.mjs';
-import {getSteamReview} from './steam-reviews.mjs';
 import {WORKSPACE_COLLECTIONS,PROJECT_COLLECTIONS,ensureProjectIds,applyRecordChanges,RecordConflict} from './cloud-records.mjs';
 import {sessionValid,sessionCookie,authRoute,loginResponse,authenticationAttempt} from './auth.mjs';
-import {mediaImageRoute} from './media-image.mjs';
-import {photographyRoute} from './photography-route.mjs';
-import {findGameCover,findMediaCover,findAnimeCover,findMovieCovers} from './game-covers.mjs';
 import {WORKBENCH,FAVICON} from './pages.mjs';
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const upgradedBasicSessions=new WeakMap();
@@ -132,78 +123,50 @@ function validWorkspace(w){
  w.events.every(e=>validEventRecurrence(e)&&(e.done===undefined||typeof e.done==='boolean')&&time(e.start)&&(e.end===''||time(e.end)&&e.end>=e.start)&&str(e.location,500)&&str(e.detail,5000));
 }
 
+const retiredPrivatePaths=new Set(['/api/vocabulary/push','/api/vocabulary/sync','/api/photography','/api/wardrobe-images','/api/media/image','/api/media/search','/api/media/details','/api/steam-review','/api/game-cover','/api/maintenance/audit','/api/maintenance/images','/api/daily-sentence']);
+const workspaceScopedPaths=new Set(['/api/workspace','/api/workspace/patch','/api/reminders','/api/today-tasks','/api/ai/conversations']);
+function retiredPrivateRequest(url){
+ const {pathname,searchParams}=url;
+ return retiredPrivatePaths.has(pathname)
+  || ['/api/photography/','/api/wardrobe-images/','/assets/fitness/','/api/note-images/personal','/api/calendar-images/personal'].some(prefix=>pathname.startsWith(prefix))
+  || (workspaceScopedPaths.has(pathname)&&(searchParams.get('scope')==='personal'||pathname==='/api/workspace'&&!searchParams.has('scope')));
+}
+
 async function fetchRoute(request,env,ctx){
   const url=new URL(request.url);
   if(url.pathname==='/robots.txt'&&request.method==='GET')return new Response('User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
   if(url.pathname==='/sitemap.xml'&&request.method==='GET')return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>',{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}});
-  if((url.pathname==='/'||url.pathname==='/projects'||(url.pathname==='/work'&&url.searchParams.get('view')==='projects'))&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{Location:'/work','Cache-Control':'no-store'}});
+  if((url.pathname==='/'||url.pathname==='/personal'||url.pathname==='/projects'||(url.pathname==='/work'&&url.searchParams.get('view')==='projects'))&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{Location:'/work','Cache-Control':'no-store'}});
+  if(url.pathname==='/personal'||retiredPrivateRequest(url))return json({error:'Not found'},404);
   if(url.pathname==='/favicon.svg'&&request.method==='GET')return new Response(FAVICON,{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
   if(url.pathname==='/api/project-core-information/push')return await projectCorePushRoute(request,env);
   if(url.pathname==='/api/project-plan/push')return await projectPlanPush(request,env);
   if(url.pathname==='/api/dingtalk-calendar/push')return await dingtalkCalendarPush(request,env);
-  if(url.pathname==='/api/vocabulary/push')return await vocabularyPushRoute(request,env,{readState,writeState,validWorkspace});
   if(!env.TRACKER_USER || !env.TRACKER_PASSWORD)return new Response('请先配置 TRACKER_USER 和 TRACKER_PASSWORD 两个 Secret。',{status:503});
   const auth=await authRoute(request,env);if(auth)return auth;
   const authorization=await authorized(request,env);if(authorization instanceof Response)return authorization;
   if(!authorization){
-   if(['/work', '/personal'].includes(url.pathname)&&request.method==='GET')return loginResponse(url.pathname+url.search,'',401);
+   if(url.pathname==='/work'&&request.method==='GET')return loginResponse(url.pathname+url.search,'',401);
    return json({error:'需要登录'},401);
   }
   try{
-   if(['/api/ai/status','/api/ai/conversations','/api/ai/chat'].includes(url.pathname))return await deepseekRoute(request,env,ctx);
-   if(url.pathname==='/api/daily-sentence'){
-    if(request.method!=='GET')return json({error:'Method not allowed'},405);
-    const state=await readState(env.DB);return json(dailySentence(state.workspace?.vocabulary));
-   }
-   if(url.pathname==='/api/photography'||url.pathname.startsWith('/api/photography/'))return await photographyRoute(request,env);
+   if(['/api/ai/status','/api/ai/conversations','/api/ai/chat'].includes(url.pathname))return await deepseekRoute(request,env,ctx,{scopeRestriction:'work'});
    if(url.pathname==='/api/dingtalk-calendar'&&request.method==='GET'){if(url.searchParams.get('scope')!=='work')return json({error:'仅工作日历支持钉钉同步'},400);return json(await readDingtalkCalendar(env));}
    if(url.pathname==='/api/security/csp-report')return await cspReportRoute(request);
-   if(['/api/maintenance/audit','/api/maintenance/images'].includes(url.pathname))return await maintenanceAudit(request,env.DB,await readState(env.DB));
-   if(url.pathname.startsWith('/assets/fitness/')){
-    if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405);
-    const asset=FITNESS_MEDIA[url.pathname.slice('/assets/fitness/'.length)];
-    if(!asset)return json({error:'Not found'},404);
-    return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(asset.data),c=>c.charCodeAt(0)),{headers:{'Content-Type':asset.type,'Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'}});
-   }
    if(url.pathname==='/assets/workspace-wallpaper.webp'){
     if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405);
     return new Response(request.method==='HEAD'?null:Uint8Array.from(atob(WALLPAPER),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/webp','Cache-Control':'private, max-age=3600','X-Content-Type-Options':'nosniff'}});
    }
    if(['/assets/tasks.js','/assets/tasks.css','/assets/tasks.LICENSE.txt'].includes(url.pathname)&&['GET','HEAD'].includes(request.method))return staticAssetResponse(request,url.pathname,url.pathname.endsWith('.js')?TASKS_JS:url.pathname.endsWith('.css')?TASKS_CSS:TASKS_LICENSE);
    if(['/assets/ilamy-3.2.1.js','/assets/ilamy-3.2.1.css','/assets/calendar.js.LEGAL.txt'].includes(url.pathname)&&['GET','HEAD'].includes(request.method))return staticAssetResponse(request,url.pathname,url.pathname.endsWith('.js')?ILAMY_JS:url.pathname.endsWith('.css')?ILAMY_CSS:ILAMY_LICENSE);
-   if(url.pathname==='/api/vocabulary/sync'){
-    if(request.method==='GET')return json(await vocabularySyncStatus(env));
-    if(request.method!=='POST')return json({error:'Method not allowed'},405);
-    if(request.headers.get('Origin')!==url.origin)return json({error:'Invalid origin'},403);
-    return json({error:'请在 Google 表格的“工作台词库同步”菜单中推送更新'},409);
-   }
    if(url.pathname==='/api/project-plan')return await projectPlanRead(request,env);
    if(url.pathname==='/api/project-core-information')return await projectCoreInfoRoute(request,env);
    if(url.pathname==='/api/account/vault')return await personalVaultRoute(request,env);
-   if(url.pathname==='/api/media/image')return await mediaImageRoute(request);
-   if(['/api/media/search','/api/media/details'].includes(url.pathname))return await mediaSourcesRoute(request,env);
-   if(['/work', '/personal'].includes(url.pathname) && request.method==='GET'){
+   if(url.pathname==='/work' && request.method==='GET'){
     return new Response(WORKBENCH,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff'}});
    }
    if(url.pathname.startsWith('/api/note-images/'))return await noteImagesRoute(request,env);
    if(url.pathname.startsWith('/api/calendar-images/'))return await calendarImagesRoute(request,env);
-   if(url.pathname==='/api/wardrobe-images'&&request.method==='POST'){
-    if(request.headers.get('Origin')!==url.origin)return json({error:'Invalid origin'},403);
-    if(request.headers.get('Content-Type')!=='image/jpeg')return json({error:'JPEG required'},415);
-    const bytes=await readBoundedBytes(request,180000);if(bytes.length<4||bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217)return json({error:'Invalid image'},400);
-    await env.DB.prepare('CREATE TABLE IF NOT EXISTS wardrobe_images (id TEXT PRIMARY KEY, bytes BLOB NOT NULL)').run();
-    const id=crypto.randomUUID();await env.DB.prepare('INSERT INTO wardrobe_images (id,bytes) VALUES (?,?)').bind(id,Array.from(bytes)).run();return json({image:'/api/wardrobe-images/'+id});
-   }
-   if(/^\/api\/wardrobe-images\/[a-f0-9-]{36}$/.test(url.pathname)&&request.method==='GET'){
-    await env.DB.prepare('CREATE TABLE IF NOT EXISTS wardrobe_images (id TEXT PRIMARY KEY, bytes BLOB NOT NULL)').run();
-    const item=await env.DB.prepare('SELECT bytes FROM wardrobe_images WHERE id=?').bind(url.pathname.split('/').at(-1)).first();if(!item)return new Response('Not found',{status:404});
-    return new Response(new Uint8Array(item.bytes),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, max-age=86400','X-Content-Type-Options':'nosniff'}});
-   }
-   if(url.pathname==='/api/steam-review'&&request.method==='GET'){const appid=url.searchParams.get('appid'),title=(url.searchParams.get('title')||'').trim();if(appid&&!/^\d{1,10}$/.test(appid)||!appid&&(!title||title.length>200))return json({error:'Invalid game'},400);return json(await getSteamReview({appid,title}));}
-   if(url.pathname==='/api/game-cover'&&request.method==='GET'){
-    const title=(url.searchParams.get('title')||'').trim();if(!title||title.length>200)return json({error:'Invalid game title'},400);
-    return json(await (url.searchParams.get('type')==='anime'?findAnimeCover(title):url.searchParams.get('type')==='movie'?findMovieCovers(title):url.searchParams.get('type')==='media'?findMediaCover(title):findGameCover(title)));
-   }
    if(url.pathname==='/api/state/archive'&&request.method==='POST'){
     if(request.headers.get('Origin')!==url.origin)return json({error:'Invalid origin'},403);
     if(!request.headers.get('Content-Type')?.includes('application/json'))return json({error:'JSON required'},415);

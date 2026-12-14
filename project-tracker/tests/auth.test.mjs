@@ -10,7 +10,7 @@ test('secure sessions validate, expire, reject tampering and revoke when passwor
 });
 test('login uses existing credentials and supports autofill, rejects cross-site form and bad password',async()=>{
  const e=env();assert.equal((await authRoute(login('bad'),e)).status,401);assert.equal((await authRoute(login('secret','https://evil.test'),e)).status,403);
- const r=await authRoute(login(),e);assert.equal(r.status,303);assert.equal(r.headers.get('Location'),'/personal');assert.ok(r.headers.get('Set-Cookie'));
+ const r=await authRoute(login(),e);assert.equal(r.status,303);assert.equal(r.headers.get('Location'),'/work');assert.ok(r.headers.get('Set-Cookie'));
  assert.match(loginPage('/work'),/autocomplete="username"/);assert.match(loginPage('/work'),/autocomplete="current-password"/);assert.doesNotMatch(loginPage('//evil.test'),/value="\/\/evil/);
 });
 test('login attempts are limited and logout clears persistent cookie',async()=>{

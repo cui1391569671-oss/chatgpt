@@ -41,27 +41,22 @@ test('successful state writes with trigger side effects are not mistaken for CAS
  const response=await worker.fetch(req('/api/state/patch',{operations:[{collection:'data',id,action:'update',changes:{note:{before:{exists:true,value:''},after:{exists:true,value:'成功保存'}}}}]}),env);
  assert.equal(response.status,200);assert.equal(writes,1);assert.equal((await get(env,'/api/state')).data[0].note,'成功保存');
 });
-test('maintenance create edit delete persist through cloud patches and keep work data isolated',async()=>{
- const {env}=setup(),path='/api/workspace?scope=personal',endpoint='/api/workspace/patch?scope=personal';let base=(await get(env,path)).workspace;
- const item={id:'device-1',title:'空调',location:'客厅',lastDate:'2026-10-01',nextDate:'2026-11-01',detail:'清洁滤网'};
- for(const records of [[item],[{...item,nextDate:'2026-12-01'}],[]]){const next={...base,maintenance:records};const r=await patch(env,endpoint,recordChanges(base,next,WORKSPACE_COLLECTIONS));assert.equal(r.status,200);base=(await get(env,path)).workspace;assert.deepEqual(base.maintenance,records);assert.equal((await get(env,'/api/workspace?scope=work')).workspace.maintenance,undefined);}
- const bad={...item,nextDate:'2026-02-30'};assert.equal((await patch(env,endpoint,recordChanges(base,{...base,maintenance:[bad]},WORKSPACE_COLLECTIONS))).status,400);
-});
-test('daily routines persist daily completion independently from tasks',async()=>{const {env}=setup(),path='/api/workspace?scope=personal',endpoint='/api/workspace/patch?scope=personal';let base=(await get(env,path)).workspace;for(const completedOn of ['', '2026-10-12','']){const next={...base,dailyRoutines:[{id:'daily-1',title:'阅读',detail:'20分钟',completedOn}]};const r=await patch(env,endpoint,recordChanges(base,next,WORKSPACE_COLLECTIONS));assert.equal(r.status,200);base=(await get(env,path)).workspace;assert.equal(base.dailyRoutines[0].completedOn,completedOn);assert.equal(base.tasks.length,0);}const bad={...base,dailyRoutines:[{...base.dailyRoutines[0],completedOn:'invalid'}]};assert.equal((await patch(env,endpoint,recordChanges(base,bad,WORKSPACE_COLLECTIONS))).status,400);});
+
+
 
 test('work daily routines and maintenance persist independently of private records',async()=>{
  const {env}=setup();const collections={dailyRoutines:{id:'routine',title:'检查项目进度',detail:'',completedOn:'2026-10-13'},maintenance:{id:'equipment',title:'工作电脑',location:'办公室',detail:'检查设备',lastDate:'2026-10-01',nextDate:'2026-11-01'}};
- for(const scope of ['personal','work']){
+ for(const scope of ['work']){
   const operations=Object.entries(collections).map(([collection,record])=>({collection,id:record.id,action:'create',record:{...record,title:scope+' '+record.title}}));
   assert.equal((await patch(env,'/api/workspace/patch?scope='+scope,operations)).status,200);
  }
- for(const scope of ['personal','work']){
+ for(const scope of ['work']){
   const stored=(await get(env,'/api/workspace?scope='+scope)).workspace;
   assert.equal(stored.dailyRoutines[0].title,scope+' 检查项目进度');assert.equal(stored.maintenance[0].title,scope+' 工作电脑');
  }
  const operations=[{collection:'dailyRoutines',id:'routine',action:'update',changes:{completedOn:{before:{exists:true,value:'2026-10-13'},after:{exists:true,value:''}}}}];
  assert.equal((await patch(env,'/api/workspace/patch?scope=work',operations)).status,200);
- assert.equal((await get(env,'/api/workspace?scope=personal')).workspace.dailyRoutines[0].completedOn,'2026-10-13');
+ assert.equal((await worker.fetch(req('/api/workspace?scope=personal'),env)).status,404);
  assert.equal((await get(env,'/api/workspace?scope=work')).workspace.dailyRoutines[0].completedOn,'');
 });
 
@@ -69,7 +64,7 @@ test('project expenses persist, edit and delete without changing private records
  const {env}=setup();const endpoint='/api/workspace/patch?scope=work',record={id:'expense-1',title:'采购工具',project:'P003',category:'项目采购',date:'2026-10-13',amountCents:12345,currency:'CNY',status:'pending',detail:'现场工具'};
  assert.equal((await patch(env,endpoint,[{collection:'expenses',id:record.id,action:'create',record}])).status,200);
  assert.equal((await get(env,'/api/workspace?scope=work')).workspace.expenses[0].amountCents,12345);
- assert.equal((await get(env,'/api/workspace?scope=personal')).workspace.expenses,undefined);
+ assert.equal((await worker.fetch(req('/api/workspace?scope=personal'),env)).status,404);
  assert.equal((await patch(env,endpoint,[{collection:'expenses',id:record.id,action:'update',changes:{status:{before:{exists:true,value:'pending'},after:{exists:true,value:'paid'}}}}])).status,200);
  assert.equal((await patch(env,endpoint,[{collection:'expenses',id:'bad',action:'create',record:{...record,id:'bad',amountCents:-1}}])).status,400);
  assert.equal((await patch(env,endpoint,[{collection:'expenses',id:record.id,action:'delete',before:{...record,status:'paid'}}])).status,200);

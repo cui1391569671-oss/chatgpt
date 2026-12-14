@@ -52,8 +52,8 @@ test('shipping patch persists, retries idempotently, rejects stale same-field wr
  assert.equal((await worker.fetch(request(path,recordChanges(saved.workspace,next,WORKSPACE_COLLECTIONS)),env)).status,200);
  const stale=structuredClone(saved.workspace);stale.projectShipping[0].contact='过期修改';
  assert.equal((await worker.fetch(request(path,recordChanges(saved.workspace,stale,WORKSPACE_COLLECTIONS)),env)).status,409);
- assert.equal((await worker.fetch(request('/api/workspace/patch?scope=personal',ops),env)).status,400);
- const personal=await (await worker.fetch(request('/api/workspace?scope=personal'),env)).json();assert.equal(personal.workspace.projectShipping,undefined);
+ assert.equal((await worker.fetch(request('/api/workspace/patch?scope=personal',ops),env)).status,404);
+ assert.equal((await worker.fetch(request('/api/workspace?scope=personal'),env)).status,404);
  const invalid=[{collection:'projectShipping',id:'shipping-3',action:'create',record:{...row,id:'shipping-3',recipient:''}}];
  assert.equal((await worker.fetch(request(path,invalid),env)).status,400);
  assert.equal((await worker.fetch(new Request('https://test.local/api/workspace?scope=work'),env)).status,401);
@@ -70,5 +70,5 @@ test('company receiving details stay first and persist independently of project/
  const changed=structuredClone(next);changed.projectShipping[0].address='更新后的公司演示地址';
  assert.equal((await worker.fetch(request('/api/workspace/patch?scope=work',recordChanges(next,changed,WORKSPACE_COLLECTIONS)),env)).status,200);
  const saved=await(await worker.fetch(request('/api/workspace?scope=work'),env)).json();assert.equal(saved.workspace.projectShipping.find(x=>x.id===company.id).address,'更新后的公司演示地址');assert.deepEqual(saved.workspace.projectShipping.find(x=>x.id===row.id),row);
- assert.equal((await worker.fetch(request('/api/workspace/patch?scope=personal',recordChanges(blank,next,WORKSPACE_COLLECTIONS)),env)).status,400);
+ assert.equal((await worker.fetch(request('/api/workspace/patch?scope=personal',recordChanges(blank,next,WORKSPACE_COLLECTIONS)),env)).status,404);
 });

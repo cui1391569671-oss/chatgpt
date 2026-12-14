@@ -18,5 +18,5 @@ test('authenticated daily feed reads the same DingTalk snapshot as work calendar
  const env={TRACKER_USER:'u',TRACKER_PASSWORD:'p',DINGTALK_CALENDAR_SYNC_SECRET:'test-only',DB:{prepare(query){return {async run(){return {}},async first(){if(query.includes('FROM dingtalk_calendar')){externalReads++;return {payload:JSON.stringify({events:[external],lastSyncedAt:new Date().toISOString()})};}return {payload:JSON.stringify({...state,archive:[],priorities:{},projects:[]}),version:1};}};}}};
  const request=scope=>new Request('https://test.local/api/today-tasks?scope='+scope,{headers:{Authorization:'Basic '+btoa('u:p')}});
  const work=await worker.fetch(request('work'),env);assert.equal(work.status,200);assert((await work.json()).items.some(x=>x.id==='dd-api'&&x.source==='dingtalk'));assert.equal(externalReads,1);
- const personal=await worker.fetch(request('personal'),env);assert.equal(personal.status,200);assert(!(await personal.json()).items.some(x=>x.source==='dingtalk'));assert.equal(externalReads,1);
+ const personal=await worker.fetch(request('personal'),env);assert.equal(personal.status,404);assert.equal(externalReads,1);
 });

@@ -13,7 +13,7 @@ function setup(workspaceVersions){
 }
 const req=(scope,body)=>new Request('https://test.local/api/workspace?scope='+scope,{method:body?'POST':'GET',headers:{Authorization:'Basic '+btoa('u:p'),Origin:'https://test.local','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
 for(const legacy of [undefined,null,{personal:0,work:0},{personal:-1,work:'2'},{personal:2,work:null}])test('legacy workspace versions permit consecutive saves: '+JSON.stringify(legacy),async()=>{
- const env=setup(legacy);for(const scope of ['personal','work']){
+ const env=setup(legacy);for(const scope of ['work']){
   let cloud=await (await worker.fetch(req(scope),env)).json();
   for(let i=0;i<3;i++){
    const r=await worker.fetch(req(scope,{workspace:cloud.workspace,version:cloud.version}),env);assert.equal(r.status,200);
@@ -24,7 +24,7 @@ for(const legacy of [undefined,null,{personal:0,work:0},{personal:-1,work:'2'},{
 test('all save collections support creation, edit and removal without losing unrelated records',async()=>{
  const env=setup({personal:0,work:0}),image='/api/wardrobe-images/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
  const sample={tasks:[{id:'task',title:'待办',done:false,dueDate:'2026-10-11',priority:'normal',detail:''}],notes:[{id:'note',title:'笔记',body:'内容',updatedAt:'2026-10-11T08:00:00Z'}],events:[{id:'event',title:'日程',start:'2026-10-11T09:00',end:'',location:'',detail:''}],completedGames:[{id:'game',title:'游戏',platform:'PS5',completedDate:'2026-10-10',rating:8,coverUrl:'https://example.com/cover.jpg',detail:''}],vocabulary:[{id:'word',word:'apple',meaning:'苹果'}],wardrobe:[{id:'clothes',name:'衬衫',category:'top',seasons:['spring'],color:'白',image}],outfits:[{id:'outfit',name:'搭配',season:'spring',items:['clothes']}],driveLinks:[{id:'drive',title:'文件',url:'https://docs.google.com/spreadsheets/d/example/edit',description:''}]};
- for(const scope of ['personal','work']){
+ for(const scope of ['work']){
   let cloud=await (await worker.fetch(req(scope),env)).json();
   const save=async workspace=>{const r=await worker.fetch(req(scope,{workspace,version:cloud.version}),env);assert.equal(r.status,200);cloud=await (await worker.fetch(req(scope),env)).json();assert.deepEqual(cloud.workspace,workspace);};
   await save(structuredClone(sample));

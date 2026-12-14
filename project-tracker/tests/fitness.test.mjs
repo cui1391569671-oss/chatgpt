@@ -3,12 +3,7 @@ import assert from 'node:assert/strict';
 import {validFitnessSession,HOME_EXERCISES,validFitnessProfile,FITNESS_PROFILE_DEFAULTS,fitnessPlanForProfile} from '../fitness.mjs';
 import worker,{validWorkspace} from './helpers/session-worker.mjs';
 import {recordChanges,applyRecordChanges,WORKSPACE_COLLECTIONS} from '../cloud-records.mjs';
-test('exercise GIFs and static posters are authenticated, typed and missing files return 404',async()=>{
- const env={TRACKER_USER:'u',TRACKER_PASSWORD:'p'},headers={Authorization:'Basic '+btoa('u:p')};
- assert.equal((await worker.fetch(new Request('https://test.local/assets/fitness/Plank.gif'),env)).status,401);
- for(const exercise of HOME_EXERCISES){const r=await worker.fetch(new Request('https://test.local/assets/fitness/'+exercise.id+'.gif',{headers}),env);assert.equal(r.status,200);assert.equal(r.headers.get('Content-Type'),'image/gif');const bytes=new Uint8Array(await r.arrayBuffer());assert.equal(new TextDecoder().decode(bytes.slice(0,6)),'GIF89a');const poster=await worker.fetch(new Request('https://test.local/assets/fitness/'+exercise.id+'.png',{headers}),env);assert.equal(poster.headers.get('Content-Type'),'image/png');}
- assert.equal((await worker.fetch(new Request('https://test.local/assets/fitness/missing.gif',{headers}),env)).status,404);
-});
+
 const session={id:'fitness-1',completedOn:'2026-10-18',startedAt:'2026-10-18T09:00:00Z',completedAt:'2026-10-18T09:10:00Z',durationSeconds:600,exercises:[{exerciseId:HOME_EXERCISES[0].id,sets:[8,8]}]};
 test('fitness accepts actual completed sets and rejects corrupt, duplicate and out-of-range input',()=>{
  assert.ok(validFitnessSession(session));for(const fields of [{exercises:[]},{exercises:[null]},{exercises:[{exerciseId:'unknown',sets:[10]}]},{exercises:[{exerciseId:HOME_EXERCISES[0].id,sets:[0]}]},{exercises:[session.exercises[0],session.exercises[0]]},{durationSeconds:-1},{completedOn:'2026-02-30'}])assert.equal(validFitnessSession({...session,...fields}),false);

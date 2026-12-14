@@ -4,7 +4,7 @@ import {validBeautyRecord,validBeautyRecords,beautyRecordPage} from '../beauty-r
 import {validWorkspace} from '../worker.mjs';
 import {recordChanges,applyRecordChanges,WORKSPACE_COLLECTIONS} from '../cloud-records.mjs';
 import {workspaceSiteNavigation,workspaceNavigation} from '../tasks-ui/src/workspace-page-meta.mjs';
-import worker from './helpers/session-worker.mjs';
+
 const row={id:'beauty-1',title:'日常淡妆',category:'makeup',date:'2026-11-08',products:'粉底、防晒',detail:'轻薄自然'};
 test('beauty records validate dates, types, limits, duplicate ids and legacy workspaces',()=>{
  assert(validBeautyRecord(row));assert(validBeautyRecords([row]));assert(!validBeautyRecords([row,row]));
@@ -29,18 +29,4 @@ test('image management owns wardrobe and beauty exactly once and stays private',
  const groups=workspaceSiteNavigation('personal'),group=groups.find(group=>group.title==='形象管理');assert.deepEqual(group.items,[['personal','wardrobe'],['personal','beauty']]);
  for(const id of ['wardrobe','beauty'])assert.equal(groups.flatMap(g=>g.items).filter(([,view])=>view===id).length,1);
  assert(!workspaceSiteNavigation('work').some(g=>g.title==='形象管理'));assert(workspaceNavigation('personal').some(g=>g.views.includes('beauty')));
-});
-test('authenticated beauty API enforces private scope, validates writes and retains work data',async()=>{
- let payload={data:[],archive:[],projects:[],priorities:{},deletedProjects:[],workspace:{tasks:[],notes:[],events:[]},workWorkspace:{tasks:[],notes:[],events:[]},workspaceVersions:{work:1,personal:1}},version=1;
- const env={TRACKER_USER:'u',TRACKER_PASSWORD:'p',DB:{prepare(){let args;return {bind(...values){args=values;return this;},async first(){return {payload:JSON.stringify(payload),version};},async run(){if(args[1]!==version)return {meta:{changes:0}};payload=JSON.parse(args[0]);version++;return {meta:{changes:1}};}};}}};
- const call=(path,body,authenticated=true)=>worker.fetch(new Request('https://test.local'+path,{method:body?'POST':'GET',headers:{...(authenticated?{Authorization:'Basic '+btoa('u:p')}:{}),Origin:'https://test.local','Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}),env);
- const operation={operations:[{collection:'beautyRecords',id:row.id,action:'create',record:row}]};
- assert.equal((await call('/api/workspace/patch?scope=personal',operation,false)).status,401);
- assert.equal((await call('/api/workspace/patch?scope=work',operation)).status,400);
- assert.equal((await call('/api/workspace?scope=work',{version:1,workspace:{tasks:[],notes:[],events:[],beautyRecords:[row]}})).status,400);
- assert.equal((await call('/api/workspace/patch?scope=personal',{operations:[{...operation.operations[0],record:{...row,date:'bad'}}]})).status,400);
- assert.equal((await call('/api/workspace/patch?scope=personal',operation)).status,200);
- assert.deepEqual((await (await call('/api/workspace?scope=personal')).json()).workspace.beautyRecords,[row]);
- assert.equal((await (await call('/api/workspace?scope=work')).json()).workspace.beautyRecords,undefined);
- assert.equal((await call('/api/workspace/patch?scope=personal',{operations:[{collection:'beautyRecords',id:row.id,action:'delete',before:row}]})).status,200);
 });

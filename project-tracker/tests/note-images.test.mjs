@@ -18,19 +18,19 @@ test('note upload, authenticated retrieval and record patch roundtrip preserve i
  await env.DB.prepare('CREATE TABLE tracker_state(id INTEGER PRIMARY KEY,payload TEXT,version INTEGER)').run();
  await env.DB.prepare('INSERT INTO tracker_state VALUES(1,?,1)').bind(JSON.stringify({data:[],archive:[],projects:[],priorities:{},workspace:blank(),workWorkspace:blank(),workspaceVersions:{personal:1,work:1}})).run();
  const call=(path,{method='GET',body,auth=true,type='application/json',from=origin}={})=>worker.fetch(new Request(origin+path,{method,headers:{Origin:from,'Content-Type':type,...(auth?{Authorization:'Basic '+btoa('u:p')}:{})},...(body===undefined?{}:{body:type==='application/json'?JSON.stringify(body):body})}),env);
- const upload=(changes={})=>call('/api/note-images/personal',{method:'POST',body:jpeg,type:'image/jpeg',...changes});
+ const upload=(changes={})=>call('/api/note-images/work',{method:'POST',body:jpeg,type:'image/jpeg',...changes});
  assert.equal((await upload({auth:false})).status,401);assert.equal((await upload({from:'https://other.local'})).status,403);
  assert.equal((await upload({body:new Uint8Array(240001)})).status,413);assert.equal((await upload({body:new Uint8Array([1,2,3,4])})).status,400);assert.equal((await upload({type:'image/png'})).status,415);
- const image=(await(await upload()).json()).image;assert(validNoteImages([image],'personal'));
+ const image=(await(await upload()).json()).image;assert(validNoteImages([image],'work'));
  assert.equal((await call(image,{auth:false})).status,401);
  const response=await call(image);assert.equal(response.status,200);assert.equal(response.headers.get('Content-Type'),'image/jpeg');assert.deepEqual(new Uint8Array(await response.arrayBuffer()),jpeg);
- assert.equal((await call(image.replace('/personal/','/work/'))).status,404);assert.equal((await call(image.replace('/note-images/','/calendar-images/'))).status,404);
- const created={...blank(),notes:[note([image])]};
+ assert.equal((await call(image.replace('/work/','/personal/'))).status,404);assert.equal((await call(image.replace('/note-images/','/calendar-images/'))).status,404);
+ const created={...blank(),notes:[{...note([image]),notebook:undefined}]};
  const patch=(scope,before,after)=>call('/api/workspace/patch?scope='+scope,{method:'POST',body:{operations:recordChanges(before,after,WORKSPACE_COLLECTIONS)}});
- assert.equal((await patch('work',blank(),created)).status,400);assert.equal((await patch('personal',blank(),created)).status,200);
- let saved=(await(await call('/api/workspace?scope=personal')).json()).workspace;assert.deepEqual(saved.notes[0],created.notes[0]);
- const removed=structuredClone(saved);removed.notes[0].images=[];assert.equal((await patch('personal',saved,removed)).status,200);
- saved=(await(await call('/api/workspace?scope=personal')).json()).workspace;assert.deepEqual(saved.notes[0].images,[]);assert.equal(saved.notes[0].body,'第一行\n第二行');
+ assert.equal((await patch('personal',blank(),created)).status,404);assert.equal((await patch('work',blank(),created)).status,200);
+ let saved=(await(await call('/api/workspace?scope=work')).json()).workspace;assert.deepEqual(saved.notes[0],JSON.parse(JSON.stringify(created.notes[0])));
+ const removed=structuredClone(saved);removed.notes[0].images=[];assert.equal((await patch('work',saved,removed)).status,200);
+ saved=(await(await call('/api/workspace?scope=work')).json()).workspace;assert.deepEqual(saved.notes[0].images,[]);assert.equal(saved.notes[0].body,'第一行\n第二行');
 });
 
 test('note photo drafts retain partial uploads on failure, block concurrent uploads and detach cleanly',async()=>{

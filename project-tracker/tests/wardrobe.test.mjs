@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import worker,{validWorkspace} from './helpers/session-worker.mjs';
+import {validWorkspace} from './helpers/session-worker.mjs';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const image='/api/wardrobe-images/11111111-1111-4111-8111-111111111111';
@@ -17,12 +17,6 @@ test('seasonal outfit suggestions only use eligible items and require a complete
  assert.equal(JSON.stringify(fn(clothes,'spring')),JSON.stringify(['t','b','shoe']));assert.equal(fn(clothes,'winter').length,0);
  assert.equal(JSON.stringify(fn([clothing('dress','dress',['summer']),clothing('coat','outer',['summer'])],'summer')),JSON.stringify(['dress']));
  assert.deepEqual([...fn([clothing('shirt','shortSleeve',['summer']),clothing('pants','bottom',['summer'])],'summer')],['shirt','pants']);
-});
-test('cloud photo upload stays authenticated, checks origin and serves uploaded bytes',async()=>{
- const photos=new Map();const env={TRACKER_USER:'u',TRACKER_PASSWORD:'p',DB:{prepare(sql){let args;return {bind(...a){args=a;return this;},async run(){if(sql.startsWith('INSERT'))photos.set(args[0],args[1]);return {};},async first(){return photos.has(args[0])?{bytes:photos.get(args[0])}:null;}};}}};
- const req=(auth=true,origin='https://test.local',body=new Uint8Array([255,216,255,217]))=>new Request('https://test.local/api/wardrobe-images',{method:'POST',headers:{...(auth?{Authorization:'Basic '+btoa('u:p')}:{ }),Origin:origin,'Content-Type':'image/jpeg'},body});
- assert.equal((await worker.fetch(req(false),env)).status,401);assert.equal((await worker.fetch(req(true,'https://evil.local'),env)).status,403);assert.equal((await worker.fetch(req(true,'https://test.local',new Uint8Array([1,2,3,4])),env)).status,400);
- const r=await worker.fetch(req(),env);assert.equal(r.status,200);const path=(await r.json()).image;const fetched=await worker.fetch(new Request('https://test.local'+path,{headers:{Authorization:'Basic '+btoa('u:p')}}),env);assert.equal(fetched.headers.get('Content-Type'),'image/jpeg');assert.deepEqual(new Uint8Array(await fetched.arrayBuffer()),new Uint8Array([255,216,255,217]));
 });
 
 test('clothing material and purchase year accept new records and preserve legacy compatibility',()=>{
