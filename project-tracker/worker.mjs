@@ -26,7 +26,6 @@ import {validEventRecurrence} from './event-recurrence.mjs';
 import {projectCoreInfoRoute,readProjectCoreItems} from './project-core-info.mjs';
 import {projectLabel} from './project-labels.mjs';
 import {projectCorePushRoute} from './project-core-sync.mjs';
-import {projectPlanPush,projectPlanRead} from './project-plan-sync.mjs';
 import {personalVaultRoute} from './personal-vault.mjs';
 import {validMediaTracking} from './media-tracking.mjs';
 import {WORKSPACE_COLLECTIONS,PROJECT_COLLECTIONS,ensureProjectIds,applyRecordChanges,RecordConflict} from './cloud-records.mjs';
@@ -123,6 +122,7 @@ function validWorkspace(w){
  w.events.every(e=>validEventRecurrence(e)&&(e.done===undefined||typeof e.done==='boolean')&&time(e.start)&&(e.end===''||time(e.end)&&e.end>=e.start)&&str(e.location,500)&&str(e.detail,5000));
 }
 
+const retiredProjectPlanPaths=new Set(['/api/project-plan','/api/project-plan/push']);
 const retiredPrivatePaths=new Set(['/api/vocabulary/push','/api/vocabulary/sync','/api/photography','/api/wardrobe-images','/api/media/image','/api/media/search','/api/media/details','/api/steam-review','/api/game-cover','/api/maintenance/audit','/api/maintenance/images','/api/daily-sentence']);
 const workspaceScopedPaths=new Set(['/api/workspace','/api/workspace/patch','/api/reminders','/api/today-tasks','/api/ai/conversations']);
 function retiredPrivateRequest(url){
@@ -137,10 +137,9 @@ async function fetchRoute(request,env,ctx){
   if(url.pathname==='/robots.txt'&&request.method==='GET')return new Response('User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
   if(url.pathname==='/sitemap.xml'&&request.method==='GET')return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>',{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}});
   if((url.pathname==='/'||url.pathname==='/personal'||url.pathname==='/projects'||(url.pathname==='/work'&&url.searchParams.get('view')==='projects'))&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{Location:'/work','Cache-Control':'no-store'}});
-  if(url.pathname==='/personal'||retiredPrivateRequest(url))return json({error:'Not found'},404);
+  if(url.pathname==='/personal'||retiredProjectPlanPaths.has(url.pathname)||retiredPrivateRequest(url))return json({error:'Not found'},404);
   if(url.pathname==='/favicon.svg'&&request.method==='GET')return new Response(FAVICON,{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
   if(url.pathname==='/api/project-core-information/push')return await projectCorePushRoute(request,env);
-  if(url.pathname==='/api/project-plan/push')return await projectPlanPush(request,env);
   if(url.pathname==='/api/dingtalk-calendar/push')return await dingtalkCalendarPush(request,env);
   if(!env.TRACKER_USER || !env.TRACKER_PASSWORD)return new Response('请先配置 TRACKER_USER 和 TRACKER_PASSWORD 两个 Secret。',{status:503});
   const auth=await authRoute(request,env);if(auth)return auth;
@@ -159,7 +158,6 @@ async function fetchRoute(request,env,ctx){
    }
    if(['/assets/tasks.js','/assets/tasks.css','/assets/tasks.LICENSE.txt'].includes(url.pathname)&&['GET','HEAD'].includes(request.method))return staticAssetResponse(request,url.pathname,url.pathname.endsWith('.js')?TASKS_JS:url.pathname.endsWith('.css')?TASKS_CSS:TASKS_LICENSE);
    if(['/assets/ilamy-3.2.1.js','/assets/ilamy-3.2.1.css','/assets/calendar.js.LEGAL.txt'].includes(url.pathname)&&['GET','HEAD'].includes(request.method))return staticAssetResponse(request,url.pathname,url.pathname.endsWith('.js')?ILAMY_JS:url.pathname.endsWith('.css')?ILAMY_CSS:ILAMY_LICENSE);
-   if(url.pathname==='/api/project-plan')return await projectPlanRead(request,env);
    if(url.pathname==='/api/project-core-information')return await projectCoreInfoRoute(request,env);
    if(url.pathname==='/api/account/vault')return await personalVaultRoute(request,env);
    if(url.pathname==='/work' && request.method==='GET'){
