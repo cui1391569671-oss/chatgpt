@@ -1,10 +1,8 @@
 import {syncDida} from './dida-sync.mjs';
-import {syncDidaCalendar,didaCalendarStatus} from './dida-calendar-sync.mjs';
 import {inspectDidaConnection,sendDidaTest,updateDidaTestReminder} from './dida-connection.mjs';
 import {deepseekRoute} from './deepseek.mjs';
 import {validBeautyRecords} from './beauty-records.mjs';
 import {validMaintenanceFrequency} from './maintenance-schedule.mjs';
-import {readDingtalkCalendar,dingtalkCalendarPush} from './dingtalk-calendar.mjs';
 import {validProjectShipping} from './project-shipping.mjs';
 import {validCheckin} from './checkin-records.mjs';
 import {WORKSPACE_CSP_REPORT_ONLY,cspReportRoute} from './security-policy.mjs';
@@ -123,7 +121,7 @@ function validWorkspace(w){
 }
 
 const retiredWorkCollections=['notes','events'];
-const retiredProjectPlanPaths=new Set(['/api/project-plan','/api/project-plan/push']);
+const retiredProjectPlanPaths=new Set(['/api/project-plan','/api/project-plan/push','/api/dingtalk-calendar','/api/dingtalk-calendar/push','/api/account/dida/calendar/status']);
 const retiredPrivatePaths=new Set(['/api/vocabulary/push','/api/vocabulary/sync','/api/photography','/api/wardrobe-images','/api/media/image','/api/media/search','/api/media/details','/api/steam-review','/api/game-cover','/api/maintenance/audit','/api/maintenance/images','/api/daily-sentence']);
 const workspaceScopedPaths=new Set(['/api/workspace','/api/workspace/patch','/api/reminders','/api/today-tasks','/api/ai/conversations']);
 function retiredPrivateRequest(url){
@@ -141,7 +139,6 @@ async function fetchRoute(request,env,ctx){
   if(url.pathname==='/personal'||retiredProjectPlanPaths.has(url.pathname)||retiredPrivateRequest(url))return json({error:'Not found'},404);
   if(url.pathname==='/favicon.svg'&&request.method==='GET')return new Response(FAVICON,{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
   if(url.pathname==='/api/project-core-information/push')return await projectCorePushRoute(request,env);
-  if(url.pathname==='/api/dingtalk-calendar/push')return await dingtalkCalendarPush(request,env);
   if(!env.TRACKER_USER || !env.TRACKER_PASSWORD)return new Response('请先配置 TRACKER_USER 和 TRACKER_PASSWORD 两个 Secret。',{status:503});
   const auth=await authRoute(request,env);if(auth)return auth;
   const authorization=await authorized(request,env);if(authorization instanceof Response)return authorization;
@@ -151,7 +148,6 @@ async function fetchRoute(request,env,ctx){
   }
   try{
    if(['/api/ai/status','/api/ai/conversations','/api/ai/chat'].includes(url.pathname))return await deepseekRoute(request,env,ctx,{scopeRestriction:'work'});
-   if(url.pathname==='/api/dingtalk-calendar'&&request.method==='GET'){if(url.searchParams.get('scope')!=='work')return json({error:'仅工作日历支持钉钉同步'},400);return json(await readDingtalkCalendar(env));}
    if(url.pathname==='/api/security/csp-report')return await cspReportRoute(request);
    if(url.pathname==='/assets/workspace-wallpaper.webp'){
     if(!['GET','HEAD'].includes(request.method))return json({error:'Method not allowed'},405);
@@ -232,9 +228,6 @@ async function fetchRoute(request,env,ctx){
      return json({error:'Version conflict'},409);
     }
    }
-   if(url.pathname==='/api/account/dida/calendar/status'&&request.method==='GET'){
-    return json({configured:!!env.DIDA_API_TOKEN,...await didaCalendarStatus(env.DB)});
-   }
    if(url.pathname==='/api/account/dida/test/reminder'){
     if(request.method==='GET')return new Response('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>测试待办提醒</title><main><h1>测试待办提醒</h1><form method="post"><label>日期 <input type="date" name="date" required></label> <label>北京时间 <input type="time" name="time" required></label> <button type="submit">通过接口保存并提前 5 分钟提醒</button></form></main>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}});
     if(request.method!=='POST')return json({error:'Method not allowed'},405);
@@ -275,7 +268,7 @@ async function fetchRoute(request,env,ctx){
     catch{return json({error:'滴答清单连接失败，请核对 API 口令'},502);}
    }
    if(url.pathname==='/api/reminders'&&request.method==='GET'){const scope=url.searchParams.get('scope');if(!['work','personal'].includes(scope))return json({error:'Invalid scope'},400);const coreItems=scope==='work'?await readProjectCoreItems(env):[];return json({tasks:reminderTasks(await readState(env.DB),scope,coreItems)});}
-   if(url.pathname==='/api/today-tasks'&&request.method==='GET'){const scope=url.searchParams.get('scope');if(!['work','personal'].includes(scope))return json({error:'Invalid scope'},400);const [state,external]=await Promise.all([readState(env.DB),scope==='work'?readDingtalkCalendar(env):Promise.resolve({events:[]})]);return json(todayTasks(state,scope,undefined,external.events));}
+   if(url.pathname==='/api/today-tasks'&&request.method==='GET'){const scope=url.searchParams.get('scope');if(!['work','personal'].includes(scope))return json({error:'Invalid scope'},400);const state=await readState(env.DB);return json(todayTasks(state,scope));}
    if(url.pathname==='/api/project-calendar'&&request.method==='GET'){const s=await readState(env.DB),today=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'}),open=s.data.filter(x=>!x.done);return json({items:projectCalendarItems(s),summary:{openIssues:open.length,overdueIssues:open.filter(x=>x.plannedDate&&x.plannedDate<today).length,activeProjects:new Set(open.map(x=>x.project)).size}});}
    if(url.pathname==='/api/state' && request.method==='GET'){
     const {workspace,workWorkspace,workspaceVersions,...tracker}=await readState(env.DB);
@@ -311,12 +304,7 @@ export default {
  async scheduled(event,env,ctx){
   if(event.cron==='*/5 * * * *'){
    if(!env.DIDA_API_TOKEN)return;
-   const sources=Promise.all([readState(env.DB),readDingtalkCalendar(env)]);
-   ctx.waitUntil(sources.then(([state])=>syncDida(env,state)));
-   ctx.waitUntil(sources.then(async ([state,external])=>{
-    const report=await syncDidaCalendar(env,state,external);
-    if(report.failed)throw new Error('Dida calendar sync had unconfirmed operations: '+report.failed);
-   }));
+   ctx.waitUntil(readState(env.DB).then(state=>syncDida(env,state)));
    return;
   }
   ctx.waitUntil((async()=>{

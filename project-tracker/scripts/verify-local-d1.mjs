@@ -26,6 +26,8 @@ try{
  assert.equal((await call('/api/workspace/patch?scope=personal',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,404);
  assert.equal((await call('/api/workspace/patch?scope=work',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,400);
  assert.equal((await call('/api/workspace/patch?scope=personal',{operations:[{collection:'beautyRecords',id:beauty.id,action:'delete',before:beauty}]})).status,404);
+ for(const retired of ['/api/dingtalk-calendar?scope=work','/api/dingtalk-calendar/push','/api/account/dida/calendar/status'])assert.equal((await call(retired)).status,404);
+ assert.equal((await call('/api/dingtalk-calendar/push',{})).status,404);
  assert.equal((await call('/api/project-plan')).status,404);
  assert.equal((await call('/api/project-plan/push',{})).status,404);
  const record={id:'synthetic-task',title:'Synthetic task',done:false,priority:'normal',dueDate:'',detail:''};
