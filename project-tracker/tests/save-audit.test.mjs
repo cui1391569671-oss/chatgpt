@@ -27,8 +27,8 @@ test('all save collections support creation, edit and removal without losing unr
  for(const scope of ['work']){
   let cloud=await (await worker.fetch(req(scope),env)).json();
   const save=async workspace=>{const r=await worker.fetch(req(scope,{workspace,version:cloud.version}),env);assert.equal(r.status,200);cloud=await (await worker.fetch(req(scope),env)).json();assert.deepEqual(cloud.workspace,workspace);};
-  await save(structuredClone(sample));
-  for(const key of Object.keys(sample)){
+  sample.notes=[];sample.events=[];await save(structuredClone(sample));
+  for(const key of Object.keys(sample).filter(key=>sample[key].length)){
    const next=structuredClone(cloud.workspace),item=next[key][0];if(key==='vocabulary')item.meaning='更新释义';else if(key==='wardrobe'||key==='outfits')item.name+='编辑';else item.title+='编辑';await save(next);
   }
   await save({tasks:[],notes:[],events:[]});

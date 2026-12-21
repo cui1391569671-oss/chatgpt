@@ -20,7 +20,7 @@ function renderTodayTaskResults(){
   const key=item.source+':'+item.id,source={tasks:'待办',projects:'项目问题',events:'日程',dingtalk:'钉钉会议 · 只读'}[item.source]||'日历';
   const status=item.status&&!['未完成','只读'].includes(item.status)?'<span class="tag">'+esc(item.status)+'</span>':'';
   const details=item.detail||item.project?'<details class="today-task-details" data-today-details="'+esc(key)+'"'+(expanded.has(key)?' open':'')+'><summary data-workspace-icon="details" aria-label="查看'+esc(item.title)+'详情">详情</summary><div>'+(item.project?'<p>'+esc(displayProject(item.project))+'</p>':'')+(item.detail?'<p class="today-task-detail">'+esc(item.detail)+'</p>':'')+'</div></details>':'';
-  const title=item.source==='projects'?esc(item.title):'<button type="button" class="site-task-title" '+todayTaskAction(item)+'>'+esc(item.title)+'</button>';
+  const title=item.source==='projects'||scope==='work'&&item.source==='events'?esc(item.title):'<button type="button" class="site-task-title" '+todayTaskAction(item)+'>'+esc(item.title)+'</button>';
   return '<article class="row"><div class="row-content"><div class="row-title">'+title+'</div><div class="row-meta"><span>'+esc(item.time)+'</span><span>'+source+'</span>'+status+'</div>'+details+'</div></article>';
  }).join(''):'<div class="workspace-state" data-state="empty">今天的日历暂无安排。</div>';
  node.innerHTML=html+'</section>';

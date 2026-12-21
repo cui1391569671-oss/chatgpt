@@ -38,7 +38,7 @@ function mountWorkbenchShell(){
  syncLayout();
  const controller=window.WorkspaceShell.mount(root,header,{
   scope,date:$('today').textContent,snapshot,canLeave,openReminder,refreshReminders,
-  navigate(next){if(!canLeave())return false;view=next;query='';render();history.replaceState(null,'',location.pathname+'?view='+encodeURIComponent(next));return true;},
+  navigate(next){if(scope==='work'&&['calendar','notes'].includes(next))return false;if(!canLeave())return false;view=next;query='';render();history.replaceState(null,'',location.pathname+'?view='+encodeURIComponent(next));return true;},
   notifications:()=>{$('notificationToggle').click();},account:()=>{$('accountToggle').click();}
  },actions);
  $('personalInfoLink').onclick=()=>{if(isCalendarEditing()||isTasksEditing()||isAnnualPlanEditing()||isWordPracticing()||isFitnessEditing())return;$('accountCenter').close();if(!canLeave())return;view='personalInfo';query='';render();history.replaceState(null,'',location.pathname+'?view=personalInfo');};

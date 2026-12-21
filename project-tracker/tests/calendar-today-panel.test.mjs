@@ -25,7 +25,7 @@ test('standalone today plan keeps editable source actions and project issues rea
  assert.match(node.innerHTML,/data-edit="tasks" data-id="task">任务标题/);
  assert.match(node.innerHTML,/<div class="row-title">问题标题<\/div>/);
  assert.doesNotMatch(node.innerHTML,/data-nav="projects"/);
- assert.match(node.innerHTML,/data-today-calendar="2026-11-02">日程标题/);
+ assert.match(node.innerHTML,/<div class="row-title">日程标题<\/div>/);assert.doesNotMatch(node.innerHTML,/data-today-calendar/);
  assert.match(node.innerHTML,/data-dingtalk-event="meeting">会议标题/);
  assert.match(node.innerHTML,/钉钉会议 · 只读/);assert.match(node.innerHTML,/任务备注/);assert.match(node.innerHTML,/项目名称/);
  assert.equal((node.innerHTML.match(/4 项/g)||[]).length,1);

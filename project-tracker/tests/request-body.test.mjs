@@ -14,5 +14,5 @@ test('authenticated JSON and image routes return 413 before parsing or persisten
  const post=(path,body,type)=>new Request('https://test.local'+path,{method:'POST',headers:{Origin:'https://test.local',Authorization:'Basic '+btoa('synthetic:test'),'Content-Type':type},body});
  assert.equal((await worker.fetch(post('/api/workspace/patch?scope=work',' '.repeat(1500001),'application/json'),env)).status,413);
  assert.equal((await worker.fetch(post('/api/wardrobe-images',new Uint8Array(180001),'image/jpeg'),env)).status,404);
- assert.equal((await worker.fetch(post('/api/calendar-images/work',new Uint8Array(240001),'image/jpeg'),env)).status,413);
+ assert.equal((await worker.fetch(post('/api/calendar-images/work',new Uint8Array(240001),'image/jpeg'),env)).status,410);
 });

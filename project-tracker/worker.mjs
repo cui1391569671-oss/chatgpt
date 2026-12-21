@@ -28,7 +28,7 @@ import {projectLabel} from './project-labels.mjs';
 import {projectCorePushRoute} from './project-core-sync.mjs';
 import {personalVaultRoute} from './personal-vault.mjs';
 import {validMediaTracking} from './media-tracking.mjs';
-import {WORKSPACE_COLLECTIONS,PROJECT_COLLECTIONS,ensureProjectIds,applyRecordChanges,RecordConflict} from './cloud-records.mjs';
+import {WORKSPACE_COLLECTIONS,PROJECT_COLLECTIONS,equalRecord,ensureProjectIds,applyRecordChanges,RecordConflict} from './cloud-records.mjs';
 import {sessionValid,sessionCookie,authRoute,loginResponse,authenticationAttempt} from './auth.mjs';
 import {WORKBENCH,FAVICON} from './pages.mjs';
 const json=(value,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
@@ -122,6 +122,7 @@ function validWorkspace(w){
  w.events.every(e=>validEventRecurrence(e)&&(e.done===undefined||typeof e.done==='boolean')&&time(e.start)&&(e.end===''||time(e.end)&&e.end>=e.start)&&str(e.location,500)&&str(e.detail,5000));
 }
 
+const retiredWorkCollections=['notes','events'];
 const retiredProjectPlanPaths=new Set(['/api/project-plan','/api/project-plan/push']);
 const retiredPrivatePaths=new Set(['/api/vocabulary/push','/api/vocabulary/sync','/api/photography','/api/wardrobe-images','/api/media/image','/api/media/search','/api/media/details','/api/steam-review','/api/game-cover','/api/maintenance/audit','/api/maintenance/images','/api/daily-sentence']);
 const workspaceScopedPaths=new Set(['/api/workspace','/api/workspace/patch','/api/reminders','/api/today-tasks','/api/ai/conversations']);
@@ -136,7 +137,7 @@ async function fetchRoute(request,env,ctx){
   const url=new URL(request.url);
   if(url.pathname==='/robots.txt'&&request.method==='GET')return new Response('User-agent: *\nDisallow: /\n',{headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store'}});
   if(url.pathname==='/sitemap.xml'&&request.method==='GET')return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"/>',{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-store','X-Robots-Tag':'noindex, nofollow'}});
-  if((url.pathname==='/'||url.pathname==='/personal'||url.pathname==='/projects'||(url.pathname==='/work'&&url.searchParams.get('view')==='projects'))&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{Location:'/work','Cache-Control':'no-store'}});
+  if((url.pathname==='/'||url.pathname==='/personal'||url.pathname==='/projects'||(url.pathname==='/work'&&['projects','notes','calendar'].includes(url.searchParams.get('view'))))&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{Location:'/work','Cache-Control':'no-store'}});
   if(url.pathname==='/personal'||retiredProjectPlanPaths.has(url.pathname)||retiredPrivateRequest(url))return json({error:'Not found'},404);
   if(url.pathname==='/favicon.svg'&&request.method==='GET')return new Response(FAVICON,{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
   if(url.pathname==='/api/project-core-information/push')return await projectCorePushRoute(request,env);
@@ -163,6 +164,7 @@ async function fetchRoute(request,env,ctx){
    if(url.pathname==='/work' && request.method==='GET'){
     return new Response(WORKBENCH,{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','X-Content-Type-Options':'nosniff'}});
    }
+   if(request.method!=='GET'&&['/api/note-images/','/api/calendar-images/'].some(prefix=>url.pathname.startsWith(prefix)))return json({error:'记录和日历已下线'},410);
    if(url.pathname.startsWith('/api/note-images/'))return await noteImagesRoute(request,env);
    if(url.pathname.startsWith('/api/calendar-images/'))return await calendarImagesRoute(request,env);
    if(url.pathname==='/api/state/archive'&&request.method==='POST'){
@@ -191,6 +193,7 @@ async function fetchRoute(request,env,ctx){
     const text=await readBoundedText(request,1500000);
     let input;try{input=JSON.parse(text);}catch{return json({error:'Invalid JSON'},400);}
     const workspace=url.pathname==='/api/workspace/patch',scope=url.searchParams.get('scope');if(workspace&&!['work','personal'].includes(scope))return json({error:'Invalid scope'},400);
+    if(workspace&&scope==='work'&&Array.isArray(input?.operations)&&input.operations.some(op=>retiredWorkCollections.includes(op?.collection)))return json({error:'记录和日历已下线'},410);
     if(workspace&&scope==='work'&&input?.operations?.some(op=>['checkins','annualPlans','wordPracticeSessions','fitnessSessions','fitnessProfiles','beautyRecords'].includes(op.collection)))return json({error:'此记录仅限私人空间'},400);
     if(workspace&&scope==='personal'&&input?.operations?.some(op=>op.collection==='projectShipping'))return json({error:'发货信息仅限工作空间'},400);
     const key=scope==='work'?'workWorkspace':'workspace';
@@ -222,6 +225,7 @@ async function fetchRoute(request,env,ctx){
      for(let attempt=0;attempt<3;attempt++){
       const s=await readState(env.DB),versions=normalizedWorkspaceVersions(s.workspaceVersions);
       if(versions[scope]!==input.version)return json({error:'Version conflict'},409);
+      if(scope==='work'&&retiredWorkCollections.some(collection=>!equalRecord(s[key]?.[collection]||[],input.workspace[collection])))return json({error:'记录和日历已下线'},410);
       s[key]=input.workspace;versions[scope]++;s.workspaceVersions=versions;
       if(await writeState(env.DB,s))return json({ok:true,version:versions[scope]});
      }

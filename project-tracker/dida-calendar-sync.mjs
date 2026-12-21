@@ -19,12 +19,12 @@ export function didaCalendarTasks(state,external,now=Date.now()){
   const start=isoLocal(event.start),end=event.end?isoLocal(event.end):start;
   if(!Number.isFinite(Date.parse(start))||Date.parse(end)<now&&!event.allDay)return;
   const url=new URL('https://tracker.managementplatformlee.com/work');
-  url.search=new URLSearchParams({view:'calendar',event:event.id,date:day,source});
+
   const isAllDay=!!event.allDay;
   const key=JSON.stringify([source,event.id,event.occurrenceDate||(event.rrule?day:'')]);
   tasks.set(key,{source,task:{
    projectId:didaWorkProject,title:event.title,
-   content:(source==='dingtalk'?'钉钉会议':'工作日程')+' · [打开原日程]('+url.href+')',
+   content:(source==='dingtalk'?'钉钉会议':'工作日程')+' · [打开工作台]('+url.href+')',
    startDate:start,dueDate:end,isAllDay,timeZone:zone,
    reminders:[isAllDay?'TRIGGER:PT0S':'TRIGGER;RELATED=START:-PT5M']
   }});

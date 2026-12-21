@@ -19,7 +19,7 @@ test('Calendar scope keeps work events and fresh DingTalk meetings only',()=>{
  const items=[...didaCalendarTasks(state,external,now).values()];
  assert.deepEqual(items.map(x=>x.task.title),['meeting','dingtalk']);
  assert.deepEqual(items[0].task.reminders,['TRIGGER;RELATED=START:-PT5M']);
- assert.match(items[1].task.content,/source=dingtalk/);
+ assert.match(items[1].task.content,/打开工作台/);assert.doesNotMatch(items[1].task.content,/view=calendar/);
  assert.ok(!JSON.stringify(items).includes('private notes'));
  assert.equal(didaCalendarTasks(state,{...external,stale:true},now).size,1);
 });

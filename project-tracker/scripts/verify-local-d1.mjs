@@ -16,7 +16,7 @@ try{
  const db=await mf.getD1Database('DB');
  await db.prepare('CREATE TABLE tracker_state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL, version INTEGER NOT NULL)').run();
  const note={id:'private-note',title:'Synthetic private note',body:'local only',updatedAt:new Date().toISOString()};
- const state={data:[],archive:[],projects:['Synthetic project'],priorities:{},deletedProjects:[],workspace:{tasks:[],notes:[note],events:[]},workWorkspace:{tasks:[],notes:[],events:[]},workspaceVersions:{work:1,personal:1}};
+ const state={data:[],archive:[],projects:['Synthetic project'],priorities:{},deletedProjects:[],workspace:{tasks:[],notes:[note],events:[]},workWorkspace:{tasks:[],notes:[{...note,id:'historic-work-note'}],events:[{id:'historic-event',title:'Historical event',start:'2026-01-01T09:00',end:'2026-01-01T10:00',location:'',detail:''}]},workspaceVersions:{work:1,personal:1}};
  await db.prepare('INSERT INTO tracker_state VALUES (1,?,1)').bind(JSON.stringify(state)).run();
  const url=await mf.ready;
  const login=await mf.dispatchFetch(new URL('/auth/login',url),{method:'POST',headers:{Origin:url.origin,'Content-Type':'application/x-www-form-urlencoded','CF-Connecting-IP':'192.0.2.1'},body:'username=audit-user&password=audit-local-only',redirect:'manual'});
@@ -43,13 +43,21 @@ try{
  assert.equal((await(await call('/api/workspace?scope=work')).json()).workspace.tasks.length,1);
  const persisted=await db.prepare('SELECT payload FROM tracker_state WHERE id=1').first('payload');
  assert.deepEqual(JSON.parse(persisted).workspace.notes,[note]);
+ assert.deepEqual(JSON.parse(persisted).workWorkspace.notes,state.workWorkspace.notes);
+ assert.deepEqual(JSON.parse(persisted).workWorkspace.events,state.workWorkspace.events);
+ const active=await(await call('/api/workspace?scope=work')).json();
+ for(const collection of ['notes','events']){
+  assert.equal((await call('/api/workspace/patch?scope=work',{operations:[{collection,id:active.workspace[collection][0].id,action:'delete',before:active.workspace[collection][0]}]})).status,410);
+  assert.equal((await call('/api/workspace?scope=work',{version:active.version,workspace:{...active.workspace,[collection]:[]}})).status,410);
+ }
+ assert.deepEqual((await(await call('/api/workspace?scope=work')).json()),active);
+ for(const view of ['notes','calendar']){
+  const retired=await mf.dispatchFetch(new URL('/work?view='+view,url),{redirect:'manual',headers:{Cookie:cookie}});
+  assert.equal(retired.status,302);assert.equal(retired.headers.get('Location'),'/work');
+ }
+
  const upload=await mf.dispatchFetch(new URL('/api/calendar-images/work',url),{method:'POST',headers:{Origin:url.origin,Cookie:cookie,'Content-Type':'image/jpeg'},body:new Uint8Array([255,216,255,217])});
- assert.equal(upload.status,200);
- const imagePath=(await upload.json()).image;
- const image=await call(imagePath);
- assert.equal(image.status,200);
- assert.deepEqual([...new Uint8Array(await image.arrayBuffer())],[255,216,255,217]);
- assert.equal((await call(imagePath.replace('/work/','/personal/'))).status,404);
+ assert.equal(upload.status,410);
  const salt=newVaultSalt(),key=await deriveVaultKey('synthetic-vault-password',salt),envelope=await encryptVault([],key,salt);
  const putVault=body=>mf.dispatchFetch(new URL('/api/account/vault',url),{method:'PUT',headers:{Origin:url.origin,Cookie:cookie,'Content-Type':'application/json'},body:JSON.stringify(body)});
  assert.equal((await putVault({version:0,envelope})).status,200);
@@ -66,7 +74,7 @@ try{
  for(let i=0;i<10;i++)assert.equal((await mf.dispatchFetch(new URL('/work',url),{headers:basic})).status,401);
  assert.equal((await mf.dispatchFetch(new URL('/work',url),{headers:{...basic,Authorization:'Basic '+btoa('audit-user:audit-local-only')}})).status,429);
  assert.equal((await call('/work')).status,200);
- console.log(JSON.stringify({localD1:true,compatibilityDate:'2026-07-30',productionCompatibilityVerified:false,remoteAccess:false,login:true,scopeIsolation:true,fieldConflict:true,basicLimit:true,cookieStillWorks:true,legacyBasicUpgrade:true,idempotentCreate:true,mixedWritesPreserved:true,imageBlob:true,vaultRoundtrip:true,vaultConflict:true,projectDelete:true}));
+ console.log(JSON.stringify({localD1:true,compatibilityDate:'2026-07-30',productionCompatibilityVerified:false,remoteAccess:false,login:true,scopeIsolation:true,fieldConflict:true,basicLimit:true,cookieStillWorks:true,legacyBasicUpgrade:true,idempotentCreate:true,mixedWritesPreserved:true,vaultRoundtrip:true,vaultConflict:true,projectDelete:true}));
  if(process.argv.includes('--serve')){
   console.log('Preview '+url.origin+' (synthetic login: audit-user / audit-local-only; no production data)');
   await new Promise(resolve=>{process.once('SIGINT',resolve);process.once('SIGTERM',resolve);});
