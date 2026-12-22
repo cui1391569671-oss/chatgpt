@@ -1,3 +1,4 @@
+import {dashboardRead,dashboardPush} from './project-dashboard.mjs';
 import {syncDida} from './dida-sync.mjs';
 import {inspectDidaConnection,sendDidaTest,updateDidaTestReminder} from './dida-connection.mjs';
 import {deepseekRoute} from './deepseek.mjs';
@@ -138,6 +139,7 @@ async function fetchRoute(request,env,ctx){
   if((url.pathname==='/'||url.pathname==='/personal'||url.pathname==='/projects'||(url.pathname==='/work'&&['projects','notes','calendar'].includes(url.searchParams.get('view'))))&&['GET','HEAD'].includes(request.method))return new Response(null,{status:302,headers:{Location:'/work','Cache-Control':'no-store'}});
   if(url.pathname==='/personal'||retiredProjectPlanPaths.has(url.pathname)||retiredPrivateRequest(url))return json({error:'Not found'},404);
   if(url.pathname==='/favicon.svg'&&request.method==='GET')return new Response(FAVICON,{headers:{'Content-Type':'image/svg+xml; charset=utf-8','Cache-Control':'public, max-age=3600','X-Content-Type-Options':'nosniff'}});
+  if(url.pathname==='/api/project-dashboard/push')return await dashboardPush(request,env);
   if(url.pathname==='/api/project-core-information/push')return await projectCorePushRoute(request,env);
   if(!env.TRACKER_USER || !env.TRACKER_PASSWORD)return new Response('请先配置 TRACKER_USER 和 TRACKER_PASSWORD 两个 Secret。',{status:503});
   const auth=await authRoute(request,env);if(auth)return auth;
@@ -147,6 +149,7 @@ async function fetchRoute(request,env,ctx){
    return json({error:'需要登录'},401);
   }
   try{
+   if(url.pathname==='/api/project-dashboard'&&request.method==='GET')return await dashboardRead(env);
    if(['/api/ai/status','/api/ai/conversations','/api/ai/chat'].includes(url.pathname))return await deepseekRoute(request,env,ctx,{scopeRestriction:'work'});
    if(url.pathname==='/api/security/csp-report')return await cspReportRoute(request);
    if(url.pathname==='/assets/workspace-wallpaper.webp'){

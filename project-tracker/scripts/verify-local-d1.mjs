@@ -6,13 +6,15 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
 import {deriveVaultKey,newVaultSalt,encryptVault,decryptVault} from '../personal-vault.mjs';
+const dashboardSecret='synthetic-dashboard-collector-only';
 const folder=await mkdtemp(join(tmpdir(),'workbench-local-d1-'));
 let mf;
 try{
  const bundle=join(folder,'worker.mjs');
  await build({entryPoints:[fileURLToPath(new URL('../worker.mjs',import.meta.url))],bundle:true,format:'esm',platform:'neutral',target:'es2022',outfile:bundle});
- mf=new Miniflare({d1Persist:join(folder,'d1'),modules:true,modulesRoot:folder,scriptPath:bundle,compatibilityDate:'2026-07-30',host:'127.0.0.1',port:0,d1Databases:{DB:'audit-synthetic-db'},bindings:{TRACKER_USER:'audit-user',TRACKER_PASSWORD:'audit-local-only'},outboundService:()=>new Response(JSON.stringify({items:[],error:'Synthetic preview: external services disabled'}),{status:503,headers:{'Content-Type':'application/json'}})});
+ mf=new Miniflare({d1Persist:join(folder,'d1'),modules:true,modulesRoot:folder,scriptPath:bundle,compatibilityDate:'2026-07-30',host:'127.0.0.1',port:0,d1Databases:{DB:'audit-synthetic-db'},bindings:{TRACKER_USER:'audit-user',TRACKER_PASSWORD:'audit-local-only',PROJECT_DASHBOARD_SYNC_SECRET:dashboardSecret},outboundService:()=>new Response(JSON.stringify({items:[],error:'Synthetic preview: external services disabled'}),{status:503,headers:{'Content-Type':'application/json'}})});
  const db=await mf.getD1Database('DB');
  await db.prepare('CREATE TABLE tracker_state (id INTEGER PRIMARY KEY, payload TEXT NOT NULL, version INTEGER NOT NULL)').run();
  const note={id:'private-note',title:'Synthetic private note',body:'local only',updatedAt:new Date().toISOString()};
@@ -22,6 +24,18 @@ try{
  const login=await mf.dispatchFetch(new URL('/auth/login',url),{method:'POST',headers:{Origin:url.origin,'Content-Type':'application/x-www-form-urlencoded','CF-Connecting-IP':'192.0.2.1'},body:'username=audit-user&password=audit-local-only',redirect:'manual'});
  assert.equal(login.status,303);const cookie=login.headers.get('Set-Cookie').split(';')[0];
  const call=(path,body)=>mf.dispatchFetch(new URL(path,url),{method:body?'POST':'GET',headers:{Origin:url.origin,Cookie:cookie,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+ const snapshot={observedAt:new Date().toISOString(),projects:{favorites:{metrics:{total:4,recent:2},jobs:[]},dida:{metrics:{pending:2,overdue:1},jobs:[]},dingtalk:{metrics:{reminders:null,unclosed:3},jobs:[]},english:{metrics:{words:10,grammar:2},jobs:[]}}};
+ assert.equal(await (await call('/api/project-dashboard')).json(),null);
+ assert.equal((await mf.dispatchFetch(new URL('/api/project-dashboard',url))).status,401);
+ const push=async data=>{
+  const body=JSON.stringify(data),timestamp=String(Date.now());
+  const signature=createHmac('sha256',dashboardSecret).update(timestamp+'.'+body).digest('hex');
+  return mf.dispatchFetch(new URL('/api/project-dashboard/push',url),{method:'POST',headers:{'Content-Type':'application/json','X-Dashboard-Timestamp':timestamp,'X-Dashboard-Signature':signature},body});
+ };
+ assert.equal((await mf.dispatchFetch(new URL('/api/project-dashboard/push',url),{method:'POST',body:JSON.stringify(snapshot)})).status,401);
+ assert.equal((await (await push(snapshot)).json()).stored,true);
+ assert.equal((await (await push(snapshot)).json()).stored,false);
+ assert.deepEqual(await (await call('/api/project-dashboard')).json(),snapshot);
  const beauty={id:'synthetic-beauty',title:'隔离护肤记录',category:'skincare',date:'2026-11-08',products:'演示产品',detail:'隔离检查'};
  assert.equal((await call('/api/workspace/patch?scope=personal',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,404);
  assert.equal((await call('/api/workspace/patch?scope=work',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,400);

@@ -35,5 +35,5 @@ test('private home shows the nearest upcoming maintenance',()=>{
  assert.match(html,/data-nav="maintenance">今天维保<.*datetime="2026-10-28"/);
  assert.doesNotMatch(html,/已经逾期|稍后/);
  assert.match(home('personal'),/暂无即将到期的维保/);
- assert.doesNotMatch(home('work',[],[],null,maintenance),/下一项维保/);
+ assert.doesNotMatch(home('work',[],[],null,maintenance),/下一项维保|workspaceHomeReminders/);
 });

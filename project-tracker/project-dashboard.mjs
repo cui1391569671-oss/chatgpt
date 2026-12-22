@@ -1,0 +1,56 @@
+import {readBoundedText, RequestBodyLimitError} from './request-body.mjs';
+
+const projectKeys = ['favorites','dida','dingtalk','english'];
+const metricKeys = {
+ favorites: ['total','recent'],
+ dida: ['pending','overdue'],
+ dingtalk: ['reminders','unclosed'],
+ english: ['words','grammar']
+};
+const jobStates = ['success','failure','unknown','inactive'];
+const json = (value,status=200) => Response.json(value,{status,headers:{'Cache-Control':'no-store'}});
+const validTime = value => typeof value==='string' && Number.isFinite(Date.parse(value));
+const createTable = 'CREATE TABLE IF NOT EXISTS project_dashboard (id INTEGER PRIMARY KEY CHECK(id=1), observed_at INTEGER NOT NULL, payload TEXT NOT NULL)';
+
+function validProjectSnapshot(input, now) {
+ if(!input || !validTime(input.observedAt) || Date.parse(input.observedAt)>now+60000 || !input.projects) return false;
+ if(Object.keys(input.projects).length!==projectKeys.length)return false;
+ return projectKeys.every(key=>{
+  const project=input.projects[key];
+  if(!project || !project.metrics || Object.keys(project.metrics).length!==metricKeys[key].length || !Array.isArray(project.jobs) || project.jobs.length>6)return false;
+  if(!metricKeys[key].every(metric=>project.metrics[metric]===null||Number.isSafeInteger(project.metrics[metric])&&project.metrics[metric]>=0))return false;
+  return project.jobs.every(job=>job&&typeof job.label==='string'&&job.label.length>0&&job.label.length<=60&&jobStates.includes(job.state)&&(job.at===null||validTime(job.at)));
+ });
+}
+export async function dashboardRead(env) {
+ await env.DB.prepare(createTable).run();
+ const row=await env.DB.prepare('SELECT payload FROM project_dashboard WHERE id=1').first();
+ return json(row?JSON.parse(row.payload):null);
+}
+
+export async function dashboardPush(request,env) {
+ if(request.method!=='POST')return json({error:'Method not allowed'},405);
+ if(!env.PROJECT_DASHBOARD_SYNC_SECRET)return json({error:'Dashboard collector not configured'},503);
+ const timestamp=request.headers.get('X-Dashboard-Timestamp');
+ const sig=request.headers.get('X-Dashboard-Signature')||'';
+ const now=Date.now();
+ if(!/^\d{13}$/.test(timestamp||'')||Math.abs(now-Number(timestamp))>300000||!/^([a-f0-9]{64})$/.test(sig))return json({error:'Invalid signature'},401);
+ let text;
+ try{text=await readBoundedText(request,16000);}catch(error){if(error instanceof RequestBodyLimitError)return json({error:'Payload too large'},413);throw error;}
+ const encoder=new TextEncoder();
+ const key=await crypto.subtle.importKey('raw',encoder.encode(env.PROJECT_DASHBOARD_SYNC_SECRET),{name:'HMAC',hash:'SHA-256'},false,['verify']);
+ const bytes=Uint8Array.from(sig.match(/../g),part=>parseInt(part,16));
+ if(!await crypto.subtle.verify('HMAC',key,bytes,encoder.encode(timestamp+'.'+text)))return json({error:'Invalid signature'},401);
+ let input;
+ try{input=JSON.parse(text);}catch{return json({error:'Invalid JSON'},400);}
+ if(!validProjectSnapshot(input,now))return json({error:'Invalid project snapshot'},400);
+ // Select only aggregate numeric metrics and bounded job fields for persistent storage.
+ const payload={observedAt:new Date(input.observedAt).toISOString(),projects:{}};
+ for(const id of projectKeys){
+  const project=input.projects[id];
+  payload.projects[id]={metrics:Object.fromEntries(metricKeys[id].map(k=>[k,project.metrics[k]])),jobs:project.jobs.map(({label,state,at})=>({label,state,at}))};
+ }
+ await env.DB.prepare(createTable).run();
+ const result=await env.DB.prepare('INSERT INTO project_dashboard(id,observed_at,payload) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET observed_at=excluded.observed_at,payload=excluded.payload WHERE excluded.observed_at>project_dashboard.observed_at').bind(Date.parse(payload.observedAt),JSON.stringify(payload)).run();
+ return json({ok:true,stored:result.meta.changes>0});
+}
