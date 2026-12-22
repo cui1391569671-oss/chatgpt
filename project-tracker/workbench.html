@@ -1903,7 +1903,8 @@ SOFTWARE.
  --admin-chart-3:var(--semantic-success);
  --admin-chart-4:var(--semantic-warning);
  --admin-chart-5:var(--semantic-error);
- --admin-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+ --admin-font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",Inter,system-ui,sans-serif;
+ --admin-numeric-font:Inter,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
 }
 
 /* Page-specific business layout. Shared controls belong to workspace.css. */
@@ -1914,7 +1915,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font: 17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif;
+  font: 16px/1.65 var(--admin-font);
 }
 button,input,textarea,select {
   font: inherit;
@@ -4212,43 +4213,44 @@ body[data-workspace-view=calendar] #results{height:100%;display:flex;flex-direct
 
 .workspace-note-attachments{display:grid;gap:var(--space-3);margin-top:var(--space-4);min-width:0}.workspace-note-attachments p{margin:0}.workspace-note-photos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:var(--space-4);margin-top:var(--space-6);max-width:960px;min-width:0}.workspace-note-photos figure{margin:0;display:grid;gap:var(--space-2);align-content:start;min-width:0}.workspace-note-photos a{display:block;min-width:0}.workspace-note-photos img{display:block;width:100%;height:auto;max-height:360px;object-fit:contain;border-radius:var(--control-radius)}
 body[data-workspace=work][data-workspace-view=home] .site-home{padding-top:var(--space-8);gap:var(--space-6)}
-body[data-workspace=work][data-workspace-view=home] .site-home-intro h1{font-size:clamp(28px,4vw,42px);letter-spacing:-.02em;margin-bottom:var(--space-2)}
+body[data-workspace=work][data-workspace-view=home] .site-home-intro h1{font-size:clamp(28px,4vw,42px);font-weight:600;letter-spacing:0;line-height:1.3;margin-bottom:var(--space-2)}
 body[data-workspace=work][data-workspace-view=home] .site-home-intro .site-home-date{margin-bottom:var(--space-2);font-size:14px}
 body[data-workspace=work][data-workspace-view=home] .site-home-actions{margin-top:var(--space-2)}
 #projectDashboard{width:100%;min-width:0}
 .dashboard-toolbar,.dashboard-toolbar>div,.project-dashboard-card header{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);flex-wrap:wrap}
-.dashboard-toolbar{margin-bottom:var(--space-3);color:var(--semantic-text-muted);font-size:13px}
+.dashboard-toolbar{margin-bottom:var(--space-3);color:var(--semantic-text-muted);font-size:14px}
 .dashboard-alert{color:var(--semantic-text);font-weight:500}
 .project-dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--space-4)}
 .project-dashboard-card{min-width:0;border:1px solid var(--semantic-border);border-radius:var(--card-radius);background:var(--semantic-surface);padding:var(--space-6)}
-.project-dashboard-card h2{font-size:19px;margin:0}
+.project-dashboard-card h2{--workspace-heading-size:20px;--workspace-heading-leading:28px;--workspace-heading-weight:600;--workspace-heading-tracking:0;margin:0}
 .dashboard-card-title{display:flex;align-items:center;gap:var(--space-3);min-width:0}
 .dashboard-brand-icon{display:block;flex:none;object-fit:contain;width:30px;height:30px}
-.project-dashboard-card header a{font-size:13px;color:var(--semantic-primary)}
+.project-dashboard-card header a{font-size:14px;color:var(--semantic-primary)}
 .project-dashboard-card dl{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-4);margin:var(--space-5) 0}
-.project-dashboard-card dt{font-size:13px;color:var(--semantic-text-muted)}
-.project-dashboard-card dd{margin:var(--space-1) 0 0;font-size:clamp(25px,4vw,36px);font-variant-numeric:tabular-nums;font-weight:600}
+.project-dashboard-card dt{font-size:14px;line-height:1.5;color:var(--semantic-text-muted)}
+.project-dashboard-card dd{margin:var(--space-1) 0 0;font-family:var(--admin-numeric-font);font-size:clamp(28px,4vw,36px);line-height:1.2;font-variant-numeric:tabular-nums;font-weight:650}
 .dashboard-chart{display:grid;gap:var(--space-2);min-height:60px;margin:0 0 var(--space-4);align-content:start}
-.dashboard-chart figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2);font-size:13px;color:var(--semantic-text-muted)}
-.dashboard-chart figcaption strong{font-size:18px;color:var(--semantic-text);font-variant-numeric:tabular-nums}
+.dashboard-chart figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2);font-size:14px;color:var(--semantic-text-muted)}
+.dashboard-chart figcaption strong{font-family:var(--admin-numeric-font);font-size:18px;color:var(--semantic-text);font-variant-numeric:tabular-nums}
 .dashboard-chart-empty{color:var(--semantic-text-muted);font-size:13px;place-content:center;min-height:60px;border:1px dashed var(--semantic-border);border-radius:var(--control-radius)}
 .dashboard-progress{appearance:none;display:block;width:100%;height:12px;border:0;border-radius:var(--control-radius);overflow:hidden;background:var(--semantic-surface-muted);color:var(--semantic-primary);accent-color:currentColor}
 .dashboard-progress::-webkit-progress-bar{background:var(--semantic-surface-muted);border-radius:var(--control-radius)}
 .dashboard-progress::-webkit-progress-value{background:currentColor;border-radius:var(--control-radius)}
 .dashboard-progress::-moz-progress-bar{background:currentColor;border-radius:var(--control-radius)}
 .dashboard-progress[data-kind=overdue]{color:var(--semantic-error-text)}
-.dashboard-progress[data-kind=secondary]{color:var(--semantic-info-text)}
-.dashboard-bar-row{display:grid;grid-template-columns:2.5em minmax(0,1fr) 3em;align-items:center;gap:var(--space-2);font-size:13px;color:var(--semantic-text-muted)}
-.dashboard-bar-row strong{text-align:right;color:var(--semantic-text);font-variant-numeric:tabular-nums}
+.dashboard-bar-row{display:grid;grid-template-columns:2.5em minmax(0,1fr) 3em;align-items:center;gap:var(--space-2);font-size:14px;color:var(--semantic-text-muted)}
+.dashboard-level-bar{display:flex;min-width:0;width:100%;height:12px;overflow:hidden;border-radius:var(--control-radius);background:var(--semantic-surface-muted)}
+.dashboard-level-bar span{flex-basis:0;min-width:0}
+.dashboard-bar-row strong{font-family:var(--admin-numeric-font);text-align:right;color:var(--semantic-text);font-variant-numeric:tabular-nums}
 .dashboard-segments{display:flex;gap:var(--space-1);height:24px}
 .dashboard-segments span{flex:1;border-radius:var(--control-radius);background:var(--semantic-surface-muted)}
-.dashboard-chart-legend{display:flex;flex-wrap:wrap;gap:var(--space-3);font-size:13px;color:var(--semantic-text-muted)}
+.dashboard-chart-legend{display:flex;flex-wrap:wrap;gap:var(--space-3);font-size:14px;color:var(--semantic-text-muted)}
 .dashboard-chart-legend span{display:inline-flex;align-items:center;gap:var(--space-1)}
 .dashboard-chart-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--semantic-text-muted)}
 .dashboard-segments [data-state=success],.dashboard-chart-legend [data-state=success]{background:var(--semantic-success-text)}
 .dashboard-segments [data-state=failure],.dashboard-chart-legend [data-state=failure]{background:var(--semantic-error-text)}
 .project-dashboard-card ul{list-style:none;margin:var(--space-2) 0 0;padding:var(--space-3) 0 0;border-top:1px solid var(--semantic-border)}
-.project-dashboard-card li{min-height:31px;display:grid;grid-template-columns:1fr auto auto;gap:var(--space-2);align-items:center;font-size:13px}
+.project-dashboard-card li{min-height:31px;display:grid;grid-template-columns:1fr auto auto;gap:var(--space-2);align-items:center;font-size:14px}
 .project-dashboard-card li time,.dashboard-muted{color:var(--semantic-text-muted)}
 .dashboard-job-result[data-state=success]{color:var(--semantic-success-text)}
 .dashboard-job-result[data-state=failure]{color:var(--semantic-error-text)}
@@ -5435,7 +5437,7 @@ body.shadcn-workbench,body.modern-project.shadcn-controls {
   --soft: var(--admin-secondary);
   font-family: var(--admin-font);
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
 .shadcn-workbench .shell>aside[data-legacy-navigation] {
@@ -6019,7 +6021,7 @@ body.modern-project {
   --soft: var(--semantic-surface);
   background: var(--project-canvas,var(--bg));
   color: var(--text);
-  font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC',sans-serif;
+  font-family: var(--admin-font);
   scrollbar-width: thin;
   scrollbar-color: var(--semantic-text-muted) var(--bg);
   height: 100dvh;
@@ -7612,10 +7614,18 @@ function dashboardChart(card,data){
   const kind=card.key==='dida'?'overdue':'recent';
   return '<figure class="dashboard-chart"><figcaption>'+caption+'<strong>'+(percent===null?'—':percent+'%')+'</strong></figcaption><progress class="dashboard-progress" data-kind="'+kind+'" aria-label="'+caption+'" max="'+Math.max(1,total)+'" value="'+part+'"></progress></figure>';
  }
- const values=card.metrics.map(([key])=>metrics?.[key]);
- if(values.some(value=>value==null))return '<div class="dashboard-chart dashboard-chart-empty">暂无数量对比数据</div>';
- const max=Math.max(1,...values);
- return '<figure class="dashboard-chart">'+card.metrics.map(([,label],index)=>'<div class="dashboard-bar-row"><span>'+esc(label)+'</span><progress class="dashboard-progress" data-kind="'+(index?'secondary':'recent')+'" aria-label="'+esc(label)+'" max="'+max+'" value="'+values[index]+'"></progress><strong>'+values[index]+'</strong></div>').join('')+'</figure>';
+ // These four colors come from the source spreadsheet's proficiency SPARKLINE formula.
+ const levels=[['不会','#D85C55'],['认识','#DC9A28'],['熟练','#5474D8'],['已掌握','#389C68'],['未分类','var(--semantic-surface-muted)']];
+ const rows=card.metrics.map(([key,label])=>{
+  const counts=data?.levels?.[key],total=metrics?.[key];
+  const available=Array.isArray(counts)&&counts.length===levels.length&&counts.reduce((sum,count)=>sum+count,0)===total;
+  const description=available?levels.map(([name],i)=>name+' '+counts[i]).join('，'):'暂无熟练度数据';
+  const segments=available&&total?levels.map(([name,color],i)=>counts[i]?'<span style="flex-grow:'+counts[i]+';background:'+color+'" title="'+esc(name+' '+counts[i])+'"></span>':'').join(''):'';
+  return '<div class="dashboard-bar-row"><span>'+esc(label)+'</span><div class="dashboard-level-bar" role="img" aria-label="'+esc(label+'：'+description)+'" title="'+esc(description)+'">'+segments+'</div><strong>'+esc(total??'—')+'</strong></div>';
+ });
+ const showUnknown=card.metrics.some(([key])=>data?.levels?.[key]?.[4]>0);
+ const legend=levels.slice(0,showUnknown?5:4).map(([label,color])=>'<span><i style="background:'+color+'"></i>'+label+'</span>').join('');
+ return '<figure class="dashboard-chart">'+rows.join('')+'<div class="dashboard-chart-legend">'+legend+'</div></figure>';
 }
 function paintProjectDashboard(){
  const host=document.getElementById('projectDashboard');

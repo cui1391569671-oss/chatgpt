@@ -29,10 +29,18 @@ function dashboardChart(card,data){
   const kind=card.key==='dida'?'overdue':'recent';
   return '<figure class="dashboard-chart"><figcaption>'+caption+'<strong>'+(percent===null?'—':percent+'%')+'</strong></figcaption><progress class="dashboard-progress" data-kind="'+kind+'" aria-label="'+caption+'" max="'+Math.max(1,total)+'" value="'+part+'"></progress></figure>';
  }
- const values=card.metrics.map(([key])=>metrics?.[key]);
- if(values.some(value=>value==null))return '<div class="dashboard-chart dashboard-chart-empty">暂无数量对比数据</div>';
- const max=Math.max(1,...values);
- return '<figure class="dashboard-chart">'+card.metrics.map(([,label],index)=>'<div class="dashboard-bar-row"><span>'+esc(label)+'</span><progress class="dashboard-progress" data-kind="'+(index?'secondary':'recent')+'" aria-label="'+esc(label)+'" max="'+max+'" value="'+values[index]+'"></progress><strong>'+values[index]+'</strong></div>').join('')+'</figure>';
+ // These four colors come from the source spreadsheet's proficiency SPARKLINE formula.
+ const levels=[['不会','#D85C55'],['认识','#DC9A28'],['熟练','#5474D8'],['已掌握','#389C68'],['未分类','var(--semantic-surface-muted)']];
+ const rows=card.metrics.map(([key,label])=>{
+  const counts=data?.levels?.[key],total=metrics?.[key];
+  const available=Array.isArray(counts)&&counts.length===levels.length&&counts.reduce((sum,count)=>sum+count,0)===total;
+  const description=available?levels.map(([name],i)=>name+' '+counts[i]).join('，'):'暂无熟练度数据';
+  const segments=available&&total?levels.map(([name,color],i)=>counts[i]?'<span style="flex-grow:'+counts[i]+';background:'+color+'" title="'+esc(name+' '+counts[i])+'"></span>':'').join(''):'';
+  return '<div class="dashboard-bar-row"><span>'+esc(label)+'</span><div class="dashboard-level-bar" role="img" aria-label="'+esc(label+'：'+description)+'" title="'+esc(description)+'">'+segments+'</div><strong>'+esc(total??'—')+'</strong></div>';
+ });
+ const showUnknown=card.metrics.some(([key])=>data?.levels?.[key]?.[4]>0);
+ const legend=levels.slice(0,showUnknown?5:4).map(([label,color])=>'<span><i style="background:'+color+'"></i>'+label+'</span>').join('');
+ return '<figure class="dashboard-chart">'+rows.join('')+'<div class="dashboard-chart-legend">'+legend+'</div></figure>';
 }
 function paintProjectDashboard(){
  const host=document.getElementById('projectDashboard');

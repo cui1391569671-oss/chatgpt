@@ -32,5 +32,6 @@
  --admin-chart-3:var(--semantic-success);
  --admin-chart-4:var(--semantic-warning);
  --admin-chart-5:var(--semantic-error);
- --admin-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+ --admin-font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",Inter,system-ui,sans-serif;
+ --admin-numeric-font:Inter,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
 }

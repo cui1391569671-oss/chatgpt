@@ -19,6 +19,14 @@ function validProjectSnapshot(input, now) {
   const project=input.projects[key];
   if(!project || !project.metrics || Object.keys(project.metrics).length!==metricKeys[key].length || !Array.isArray(project.jobs) || project.jobs.length>6)return false;
   if(!metricKeys[key].every(metric=>project.metrics[metric]===null||Number.isSafeInteger(project.metrics[metric])&&project.metrics[metric]>=0))return false;
+  if(key==='english' && project.levels!==undefined){
+   const levels=project.levels;
+   if(!levels||typeof levels!=='object'||Object.keys(levels).length!==2)return false;
+   if(!metricKeys.english.every(metric=>{
+    const counts=levels[metric];
+    return counts===null||Array.isArray(counts)&&counts.length===5&&counts.every(count=>Number.isSafeInteger(count)&&count>=0)&&counts.reduce((sum,count)=>sum+count,0)===project.metrics[metric];
+   }))return false;
+  }
   return project.jobs.every(job=>job&&typeof job.label==='string'&&job.label.length>0&&job.label.length<=60&&jobStates.includes(job.state)&&(job.at===null||validTime(job.at)));
  });
 }
@@ -49,6 +57,7 @@ export async function dashboardPush(request,env) {
  for(const id of projectKeys){
   const project=input.projects[id];
   payload.projects[id]={metrics:Object.fromEntries(metricKeys[id].map(k=>[k,project.metrics[k]])),jobs:project.jobs.map(({label,state,at})=>({label,state,at}))};
+  if(id==='english'&&project.levels!==undefined)payload.projects[id].levels={words:project.levels.words,grammar:project.levels.grammar};
  }
  await env.DB.prepare(createTable).run();
  const result=await env.DB.prepare('INSERT INTO project_dashboard(id,observed_at,payload) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET observed_at=excluded.observed_at,payload=excluded.payload WHERE excluded.observed_at>project_dashboard.observed_at').bind(Date.parse(payload.observedAt),JSON.stringify(payload)).run();

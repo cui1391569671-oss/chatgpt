@@ -1178,7 +1178,7 @@ body.shadcn-workbench,body.modern-project.shadcn-controls {
   --soft: var(--admin-secondary);
   font-family: var(--admin-font);
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
 .shadcn-workbench .shell>aside[data-legacy-navigation] {
@@ -1762,7 +1762,7 @@ body.modern-project {
   --soft: var(--semantic-surface);
   background: var(--project-canvas,var(--bg));
   color: var(--text);
-  font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC',sans-serif;
+  font-family: var(--admin-font);
   scrollbar-width: thin;
   scrollbar-color: var(--semantic-text-muted) var(--bg);
   height: 100dvh;

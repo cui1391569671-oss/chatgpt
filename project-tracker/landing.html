@@ -1916,7 +1916,8 @@ SOFTWARE.
  --admin-chart-3:var(--semantic-success);
  --admin-chart-4:var(--semantic-warning);
  --admin-chart-5:var(--semantic-error);
- --admin-font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+ --admin-font:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",Inter,system-ui,sans-serif;
+ --admin-numeric-font:Inter,system-ui,"PingFang SC","Microsoft YaHei",sans-serif;
 }
 
 /* Canonical workspace layout and materials. Edit owners here; do not append override sheets. */
@@ -3099,7 +3100,7 @@ body.shadcn-workbench,body.modern-project.shadcn-controls {
   --soft: var(--admin-secondary);
   font-family: var(--admin-font);
   font-size: 16px;
-  line-height: 1.5;
+  line-height: 1.65;
   -webkit-font-smoothing: antialiased;
 }
 .shadcn-workbench .shell>aside[data-legacy-navigation] {
@@ -3683,7 +3684,7 @@ body.modern-project {
   --soft: var(--semantic-surface);
   background: var(--project-canvas,var(--bg));
   color: var(--text);
-  font-family: -apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans SC',sans-serif;
+  font-family: var(--admin-font);
   scrollbar-width: thin;
   scrollbar-color: var(--semantic-text-muted) var(--bg);
   height: 100dvh;

@@ -36,6 +36,14 @@ try{
  assert.equal((await (await push(snapshot)).json()).stored,true);
  assert.equal((await (await push(snapshot)).json()).stored,false);
  assert.deepEqual(await (await call('/api/project-dashboard')).json(),snapshot);
+ const levelsSnapshot=structuredClone(snapshot);
+ levelsSnapshot.observedAt=new Date(Date.parse(snapshot.observedAt)+1).toISOString();
+ levelsSnapshot.projects.english.levels={words:[4,3,2,1,0],grammar:[1,1,0,0,0]};
+ const invalidLevels=structuredClone(levelsSnapshot);
+ invalidLevels.projects.english.levels.words[0]=5;
+ assert.equal((await push(invalidLevels)).status,400);
+ assert.equal((await (await push(levelsSnapshot)).json()).stored,true);
+ assert.deepEqual(await (await call('/api/project-dashboard')).json(),levelsSnapshot);
  const beauty={id:'synthetic-beauty',title:'隔离护肤记录',category:'skincare',date:'2026-11-08',products:'演示产品',detail:'隔离检查'};
  assert.equal((await call('/api/workspace/patch?scope=personal',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,404);
  assert.equal((await call('/api/workspace/patch?scope=work',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,400);
