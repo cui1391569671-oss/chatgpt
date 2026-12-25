@@ -2324,11 +2324,6 @@ body[data-workspace=work][data-workspace-view=home] .site-home-actions{margin-to
 .dashboard-chart figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:var(--space-2);font-size:14px;color:var(--semantic-text-muted)}
 .dashboard-chart figcaption strong{font-family:var(--admin-numeric-font);font-size:18px;color:var(--semantic-text);font-variant-numeric:tabular-nums}
 .dashboard-chart-empty{color:var(--semantic-text-muted);font-size:13px;place-content:center;min-height:60px;border:1px dashed var(--semantic-border);border-radius:var(--control-radius)}
-.dashboard-progress{appearance:none;display:block;width:100%;height:12px;border:0;border-radius:var(--control-radius);overflow:hidden;background:var(--semantic-surface-muted);color:var(--semantic-primary);accent-color:currentColor}
-.dashboard-progress::-webkit-progress-bar{background:var(--semantic-surface-muted);border-radius:var(--control-radius)}
-.dashboard-progress::-webkit-progress-value{background:currentColor;border-radius:var(--control-radius)}
-.dashboard-progress::-moz-progress-bar{background:currentColor;border-radius:var(--control-radius)}
-.dashboard-progress[data-kind=overdue]{color:var(--semantic-error-text)}
 .dashboard-bar-row{display:grid;grid-template-columns:2.5em minmax(0,1fr) 3em;align-items:center;gap:var(--space-2);font-size:14px;color:var(--semantic-text-muted)}
 .dashboard-level-bar{display:flex;min-width:0;width:100%;height:12px;overflow:hidden;border-radius:var(--control-radius);background:var(--semantic-surface-muted)}
 .dashboard-level-bar span{flex-basis:0;min-width:0}
