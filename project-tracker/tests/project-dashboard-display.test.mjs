@@ -39,6 +39,16 @@ test('retained project failures still count; loading and empty states keep only 
  assert.doesNotMatch(html,/收藏|滴答/);
  assert.match(html,/暂无采集数据/);
 });
+test('overview success rate uses only verified active jobs and leaves missing data unknown',()=>{
+ const modified=structuredClone(snapshot);
+ modified.projects.english.jobs=[{label:'词汇整理',state:'failure',at:null},{label:'待核验',state:'unknown',at:null},{label:'停用任务',state:'inactive',at:null}];
+ const html=render(modified);
+ assert.match(html,/dashboard-hero-count">1<span> \/ 2<\/span>/);
+ assert.match(html,/dashboard-rate:0\.5turn/);
+ assert.match(html,/<strong>50<small>%<\/small><\/strong>/);
+ assert.match(html,/1 个项目存在失败记录/);
+ assert.match(render(null),/dashboard-ring-text"><strong>—<\/strong>/);
+});
 test('generated workbench dashboard embeds the two-card source and only active icons',()=>{
  const block=read('workbench.html').match(/\/\* PROJECT_DASHBOARD_START \*\/[\s\S]*?\/\* PROJECT_DASHBOARD_END \*\//)[0];
  assert.ok(block.includes(source));

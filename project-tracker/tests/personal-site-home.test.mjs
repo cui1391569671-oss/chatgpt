@@ -27,6 +27,16 @@ test('legacy navigation decoration cannot overwrite React navigation state',()=>
 
 test('top navigation only contains the current workspace routes',()=>{for(const scope of ['work','personal']){const groups=workspaceSiteNavigation(scope);assert.deepEqual(groups.map(group=>group.title),scope==='work'?['项目资料']:['日历','记录','英语','生活','形象管理','摄影','娱乐']);assert(groups.every(group=>group.columns.length>0&&group.items.every(([space])=>space===scope)));assert.equal(groups.flatMap(group=>group.items).some(([,view])=>view==='notes'),scope==='personal');}});
 
+test('one work navigation supports both floating desktop and safe-area mobile layout',()=>{
+ const shell=read('tasks-ui/src/workspace-shell.tsx'),navigation=read('tasks-ui/src/components/workspace-work-navigation.tsx'),css=read('workspace.css');
+ assert.equal((shell.match(/<WorkspaceWorkNavigation /g)||[]).length,1);
+ assert.match(navigation,/<nav className="wb-work-links" aria-label="主导航">/);
+ assert.match(navigation,/aria-current=\{snapshot.view === id \? 'page' : undefined\}/);
+ assert.match(page,/viewport-fit=cover/);
+ assert.match(css,/padding-bottom:calc\(var\(--work-mobile-nav-height\) \+ var\(--work-mobile-nav-offset\) \+ env\(safe-area-inset-bottom,0px\)\)/);
+ assert.match(css,/bottom:calc\(var\(--work-mobile-nav-offset\) \+ env\(safe-area-inset-bottom,0px\)\)/);
+});
+
 test('project materials own the work routes and budget page uses the source-backed read-only renderer',()=>{const group=workspaceSiteNavigation('work').find(group=>group.title==='项目资料');assert.deepEqual(group.items,[['work','drive'],['work','projectBudget'],['work','projectShipping']]);assert(!workspaceSiteNavigation('personal').some(group=>group.title==='项目资料'));assert.match(page,/view==='projectBudget'\)\{renderProjectBudget\(\);return;/);assert.match(page,/view==='checkins'\)return/);assert.match(page,/view==='projectShipping'\)\{renderShipping\(\);return;/);});
 
 test('private home shows the nearest upcoming maintenance',()=>{

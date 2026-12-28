@@ -1,4 +1,4 @@
-/* Project Daylight theme. Cyan/slate light + Green/Amber/Red semantic scales (MIT); see theme-presets/radix-colors/LICENSE.
+/* Project Daylight theme. Indigo/slate light + Green/Amber/Red semantic scales (MIT); see theme-presets/radix-colors/LICENSE.
    Palette steps: 1-2 canvas, 3-5 UI states, 6-8 borders, 9-10 solid accents, 11-12 text.
    White-label solid buttons explicitly use steps 11/12 to meet WCAG AA 4.5:1 at 14px.
    Project Daylight theme. Component aliases derived from pinned shadcn-glass-ui (Apache-2.0); see theme-presets/shadcn-glass-ui/LICENSE.txt. This is the app theme owner; the upstream snapshot remains unchanged. */
@@ -7,52 +7,78 @@
   /* Standard circular arcs, shared by native, React and embedded surfaces. */
   --corner-shape: round;
   --control-corner-shape: var(--corner-shape);
-  --control-radius: 10px;
-  --card-radius: 14px;
-  --dialog-radius: 16px;
+  --control-radius: 11px;
+  --card-radius: 18px;
+  --dialog-radius: 23px;
   --navigation-radius: 0px;
   --project-issue-drawer-width: clamp(360px,38vw,480px);
   --workspace-select-backdrop: blur(var(--blur-lg));
   /* Fixed Radix Colors 3.0.0 sRGB primitives -> semantic scale aliases. */
   --theme-white: #ffffff;
-  --theme-canvas: #f2f5f7;
-  --work-rail-width: 224px;
-  --work-rail-surface: #172e3b;
-  --work-rail-text: #e5edf0;
-  --work-rail-selected: #2d5261;
-  --work-rail-accent: #79dbca;
-  --work-title-size: 28px;
-  --theme-text: var(--radix-slate-12);
-  --theme-text-muted: var(--radix-slate-11);
+  --theme-canvas: #f4f5f8;
+  --work-rail-width: 226px;
+  --work-rail-surface: rgba(255,255,255,.88);
+  --work-rail-text: #606b80;
+  --work-rail-selected: #efedff;
+  --work-rail-accent: #5c50d7;
+  --work-title-size: clamp(30px,3.25vw,45px);
+  --work-rail-gap: 18px;
+  --work-rail-radius: 23px;
+  --work-rail-shadow: 0 6px 24px rgba(51,72,101,.043);
+  --work-rail-compact-width: 68px;
+  --work-mobile-nav-height: 68px;
+  --work-mobile-nav-offset: 9px;
+  --work-mobile-nav-padding: 6px;
+  --work-mobile-nav-gap: 3px;
+  --work-mobile-nav-touch: 54px;
+  --work-mobile-nav-icon: 23px;
+  --work-mobile-nav-item-radius: 17px;
+  --work-mobile-nav-surface: rgba(255,255,255,.94);
+  --work-mobile-nav-shadow: 0 7px 28px rgba(38,54,82,.15);
+  --work-mobile-nav-blur: 24px;
+  --work-mobile-text-size: 32px;
+  --work-mobile-hero-number: clamp(32px,10vw,48px);
+  --work-mobile-ring-size: clamp(92px,25vw,112px);
+  --work-hero-start: #232940;
+  --work-hero-end: #5358a1;
+  --work-hero-middle: #37345f;
+  --work-hero-shadow: 0 7px 30px rgba(52,53,94,.118);
+  --work-hero-radius: 24px;
+  --work-hero-track: rgba(255,255,255,.17);
+  --work-hero-ring: #c5c2ff;
+  --work-hero-muted: #e5e4f6;
+  --work-hero-ring-size: 144px;
+  --theme-text: #1d2332;
+  --theme-text-muted: #5d687b;
   --ocean-particle-base: var(--radix-blue-9);
   --ocean-particle-highlight: var(--radix-blue-11);
   --workspace-atmosphere-wash: var(--info-4);
   --workspace-atmosphere-opacity: .24;
   --workspace-atmosphere-home-opacity: .9;
-  --accent-1: var(--radix-cyan-1);
-  --accent-2: var(--radix-cyan-2);
-  --accent-3: var(--radix-cyan-3);
-  --accent-4: var(--radix-cyan-4);
-  --accent-5: var(--radix-cyan-5);
-  --accent-6: var(--radix-cyan-6);
-  --accent-7: var(--radix-cyan-7);
-  --accent-8: var(--radix-cyan-8);
-  --accent-9: var(--radix-cyan-9);
-  --accent-10: var(--radix-cyan-10);
-  --accent-11: var(--radix-cyan-11);
-  --accent-12: var(--radix-cyan-12);
-  --accent-a1: var(--radix-cyan-a1);
-  --accent-a2: var(--radix-cyan-a2);
-  --accent-a3: var(--radix-cyan-a3);
-  --accent-a4: var(--radix-cyan-a4);
-  --accent-a5: var(--radix-cyan-a5);
-  --accent-a6: var(--radix-cyan-a6);
-  --accent-a7: var(--radix-cyan-a7);
-  --accent-a8: var(--radix-cyan-a8);
-  --accent-a9: var(--radix-cyan-a9);
-  --accent-a10: var(--radix-cyan-a10);
-  --accent-a11: var(--radix-cyan-a11);
-  --accent-a12: var(--radix-cyan-a12);
+  --accent-1: #fdfcff;
+  --accent-2: #f8f7ff;
+  --accent-3: #efedff;
+  --accent-4: #e7e3ff;
+  --accent-5: #ded9ff;
+  --accent-6: #cfc8f6;
+  --accent-7: #b7acec;
+  --accent-8: #9d90e1;
+  --accent-9: #6559e8;
+  --accent-10: #5b4fdb;
+  --accent-11: #5c50d7;
+  --accent-12: #3e338f;
+  --accent-a1: #5c50d704;
+  --accent-a2: #5c50d709;
+  --accent-a3: #5c50d711;
+  --accent-a4: #5c50d71b;
+  --accent-a5: #5c50d725;
+  --accent-a6: #5c50d735;
+  --accent-a7: #5c50d74d;
+  --accent-a8: #5c50d766;
+  --accent-a9: #5c50d7a0;
+  --accent-a10: #5c50d7c0;
+  --accent-a11: #5c50d7e0;
+  --accent-a12: #3e338fff;
   --gray-1: var(--theme-white);
   --gray-2: var(--radix-slate-2);
   --gray-3: var(--radix-slate-3);
@@ -228,8 +254,8 @@
   --muted-base: var(--radix-slate-2-hsl);
   --muted-fg-base: var(--radix-slate-11-hsl);
 
-  --accent-base: var(--radix-blue-3-hsl);
-  --accent-fg-base: var(--radix-blue-12-hsl);
+  --accent-base: 250 100% 96.5%;
+  --accent-fg-base: 247 48% 38%;
 
   --destructive-base: var(--radix-red-11-hsl);
   --destructive-fg-base: 0 0% 100%;
@@ -257,7 +283,7 @@
      Primitives: fixed Radix Colors light scales, namespaced and bundled by build-glass-preset.mjs
      ======================================== */
 
-  /* Primary contrast variant. Standard solid emphasis uses --accent-solid (Cyan 9). */
+  /* Primary contrast variant. Standard solid emphasis uses the authored indigo accent scale. */
   --semantic-primary: var(--accent-solid-accessible);
   --semantic-primary-hover: var(--accent-solid-accessible-hover);
   --semantic-primary-muted: var(--accent-a5);
@@ -268,7 +294,7 @@
   --semantic-secondary: var(--radix-cyan-11);
   --semantic-secondary-muted: var(--radix-cyan-a5);
 
-/* Work actions use the cyan accent; navigation uses the dark rail tokens. */
+/* Work actions and navigation use the indigo accent scale. */
 
   /* Surface Colors (Layered light surfaces) */
   --semantic-canvas: var(--theme-canvas);
@@ -686,9 +712,9 @@
      CARD VARIABLES (Layer 3 Component Tokens)
      Using semantic and primitive tokens
      ======================================== */
-  --card-shadow: 0 4px 16px var(--gray-a2);
+  --card-shadow: 0 4px 18px #18243d09;
   --card-bg: var(--semantic-glass-bg);
-  --card-border: var(--semantic-border);
+  --card-border: #e9ebf1;
   --card-hover-bg: var(--gray-2);
   --card-hover-border: var(--gray-7);
   --card-hover-glow: 0 8px 24px var(--semantic-primary-subtle);
