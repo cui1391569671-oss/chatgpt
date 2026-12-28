@@ -39,15 +39,17 @@ function paintProjectDashboard(){
  const stale=snapshot&&Date.now()-Date.parse(snapshot.observedAt)>86400000;
  const status={success:'成功',failure:'失败',unknown:'未核验',inactive:'已停用'};
  const failureCount=snapshot?projectDashboardCards.filter(card=>snapshot.projects[card.key]?.jobs.some(j=>j.state==='failure')).length:null;
+ const monitoredJobs=snapshot?projectDashboardCards.flatMap(card=>snapshot.projects[card.key]?.jobs||[]):[];
+ const allSuccessful=projectDashboardCards.every(card=>snapshot?.projects[card.key]?.jobs.length)&&monitoredJobs.every(job=>job.state==='success');
  const body=projectDashboardCards.map(card=>{
   const data=snapshot?.projects[card.key];
   const jobs=data?.jobs||[];
   const items=card.metrics.map(([key,label])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(data?.metrics[key]??'—')+'</dd></div>').join('');
   const rows=jobs.length?jobs.map(job=>'<li><span>'+esc(job.label)+'</span><span class="dashboard-job-result" data-state="'+esc(job.state)+'">'+esc(status[job.state])+'</span><time>'+esc(dashboardTime(job.at))+'</time></li>').join(''):'<li class="dashboard-muted">暂无运行状态</li>';
-  return '<article class="project-dashboard-card"><header><div class="dashboard-card-title"><img class="dashboard-brand-icon" src="'+projectDashboardIcons[card.key]+'" alt="" width="30" height="30"><h2>'+esc(card.title)+'</h2></div><a class="site-home-link" href="'+esc(card.url)+'" target="_blank" rel="noopener noreferrer">打开来源 ↗</a></header><dl>'+items+'</dl>'+dashboardChart(card,data)+'<ul>'+rows+'</ul></article>';
+  return '<article class="project-dashboard-card" data-project="'+esc(card.key)+'"><header><div class="dashboard-card-title"><img class="dashboard-brand-icon" src="'+projectDashboardIcons[card.key]+'" alt="" width="30" height="30"><h2>'+esc(card.title)+'</h2></div><a class="site-home-link" href="'+esc(card.url)+'" target="_blank" rel="noopener noreferrer">查看来源 ↗</a></header><dl>'+items+'</dl>'+dashboardChart(card,data)+'<h3 class="dashboard-jobs-heading">自动化运行</h3><ul>'+rows+'</ul></article>';
  }).join('');
  const update=snapshot?'更新于 '+dashboardTime(snapshot.observedAt)+(stale?' · 数据已过期':''):projectDashboardLoading?'正在读取数据…':'暂无采集数据';
- host.innerHTML='<div class="dashboard-toolbar"><span>'+esc(update)+'</span><div>'+ (failureCount===null?'':'<span class="dashboard-alert">'+failureCount+' 个项目存在失败记录</span>')+'<button class="btn" data-dashboard-refresh '+(projectDashboardLoading?'disabled':'')+'>刷新</button></div></div>'+(projectDashboardError?'<p role="alert" class="form-error">'+(snapshot?'读取失败，显示最近一次数据。':'读取失败。')+'请重试。</p>':'')+'<div class="project-dashboard-grid">'+body+'</div>';
+ host.innerHTML='<div class="dashboard-toolbar"><span>'+esc(update)+'</span><div>'+ (failureCount===null?'':'<span class="dashboard-alert" data-state="'+(failureCount?'failure':allSuccessful?'success':'unknown')+'">'+(failureCount?failureCount+' 个项目存在失败记录':allSuccessful?'运行正常':'待核验')+'</span>')+'<button class="btn" data-dashboard-refresh '+(projectDashboardLoading?'disabled':'')+'>刷新</button></div></div>'+(projectDashboardError?'<p role="alert" class="form-error">'+(snapshot?'读取失败，显示最近一次数据。':'读取失败。')+'请重试。</p>':'')+'<div class="project-dashboard-grid">'+body+'</div>';
 }
 async function refreshProjectDashboard(force=false){
  if(view!=='home'||scope!=='work'||!ready||projectDashboardLoading||document.hidden||!document.getElementById('projectDashboard'))return;

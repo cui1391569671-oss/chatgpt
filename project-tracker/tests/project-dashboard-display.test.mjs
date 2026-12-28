@@ -16,7 +16,7 @@ const retired={favorites:{metrics:{total:12,recent:3},jobs:[{label:'收藏同步
 const snapshot={observedAt:new Date().toISOString(),projects:{...retired,dingtalk:{metrics:{reminders:1,unclosed:2},jobs:[{label:'延期催办',state:'success',at:null}]},english:{metrics:{words:10,grammar:3},jobs:[],levels:{words:[1,2,3,4,0],grammar:[0,1,1,1,0]}}}};
 test('workbench renders only DingTalk and English, preserving their data and excluding retired failures',()=>{
  const html=render(snapshot);
- assert.equal((html.match(/<article class="project-dashboard-card">/g)||[]).length,2);
+ assert.equal((html.match(/<article class="project-dashboard-card" data-project="(?:dingtalk|english)">/g)||[]).length,2);
  assert.match(html,/<h2>钉钉催办<\/h2>/);
  assert.match(html,/<h2>英语<\/h2>/);
  assert.match(html,/最近延期通知<\/dt><dd>1<\/dd>/);
@@ -26,7 +26,7 @@ test('workbench renders only DingTalk and English, preserving their data and exc
  assert.match(html,/延期催办/);
  assert.match(html,/已掌握 4/);
  assert.doesNotMatch(html,/Notion|滴答|收藏|逾期待办|dida365|app\.notion/);
- assert.match(html,/0 个项目存在失败记录/);
+ assert.match(html,/待核验/);
  assert.match(html,/data-dashboard-refresh/);
  assert.equal(Object.keys(snapshot.projects).length,4);
 });
@@ -35,7 +35,7 @@ test('retained project failures still count; loading and empty states keep only 
  modified.projects.dingtalk.jobs[0].state='failure';
  assert.match(render(modified),/1 个项目存在失败记录/);
  const html=render(null);
- assert.equal((html.match(/<article class="project-dashboard-card">/g)||[]).length,2);
+ assert.equal((html.match(/<article class="project-dashboard-card" data-project="(?:dingtalk|english)">/g)||[]).length,2);
  assert.doesNotMatch(html,/收藏|滴答/);
  assert.match(html,/暂无采集数据/);
 });
