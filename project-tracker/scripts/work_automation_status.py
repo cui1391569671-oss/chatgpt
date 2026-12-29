@@ -167,10 +167,70 @@ def read_job(key, label, unit, kind, now):
     return row
 
 
+def fact_time(value, observed):
+    if value is None:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is not None and parsed <= observed + timedelta(minutes=2):
+            return parsed
+    except (ValueError, TypeError):
+        pass
+    return None
+
+
+def classify_mac(value, now):
+    """Classify a raw local report on the cloud, preserving uncertainty."""
+    observed = fact_time(value.get('observedAt'), now)
+    sync = value.get('sync', {})
+    notice = value.get('notification', {})
+    if not observed or not isinstance(sync, dict) or not isinstance(notice, dict):
+        return None
+    fresh = timedelta(minutes=-2) <= now - observed <= timedelta(minutes=45)
+    success = fact_time(sync.get('successLogAt'), observed)
+    error = fact_time(sync.get('errorLogAt'), observed)
+    recent = max(filter(None, (success, error)), default=None)
+    state = 'unknown'
+    if fresh:
+        if sync.get('loaded') is False or (error and (not success or error > success)):
+            state = 'failure'
+        elif sync.get('loaded') is True:
+            if success and observed - success <= timedelta(minutes=15):
+                state = 'success'
+            elif sync.get('running') is True:
+                state = 'running'
+            elif sync.get('running') is False:
+                state = 'failure'
+    submitted = fact_time(notice.get('lastSubmittedAt'), observed)
+    rejected = fact_time(notice.get('lastSubmitFailedAt'), observed)
+    marker = fact_time(notice.get('markerAt'), observed)
+    last_push = None
+    if rejected and (not submitted or rejected > submitted):
+        last_push = {'state': 'failure', 'at': stamp(rejected)}
+    elif submitted:
+        # Notification Center accepted the request but reading it is not verifiable.
+        last_push = {'state': 'unknown', 'at': stamp(submitted)}
+    alert = 'unknown'
+    if fresh and state == 'success' and not marker:
+        alert = 'no_update'
+    elif fresh and state == 'failure' and last_push and last_push['state'] == 'failure' and error and rejected >= error - timedelta(seconds=5):
+        alert = 'failure'
+    return [
+        {'id': 'calendar-sync', 'label': MAC_ROWS[0][1], 'source': 'mac', 'kind': 'sync',
+         'state': state, 'at': stamp(recent), 'nextAt': None},
+        {'id': 'calendar-alert', 'label': MAC_ROWS[1][1], 'source': 'mac', 'kind': 'push',
+         'state': alert, 'at': stamp(recent), 'nextAt': None, 'lastPush': last_push},
+    ]
+
+
 def read_mac(now, path=HANDOFF):
     source = {}
     try:
         value = json.loads(path.read_text())
+        if value.get('schemaVersion') == 2:
+            classified = classify_mac(value, now)
+            if classified is not None:
+                return classified
         at = datetime.fromisoformat(value['observedAt'])
         if timedelta(minutes=-2) <= now - at <= timedelta(minutes=45):
             for item in value['jobs']:
