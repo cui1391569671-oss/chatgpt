@@ -44,6 +44,17 @@ try{
  assert.equal((await push(invalidLevels)).status,400);
  assert.equal((await (await push(levelsSnapshot)).json()).stored,true);
  assert.deepEqual(await (await call('/api/project-dashboard')).json(),levelsSnapshot);
+ // The operational status snapshot is a separately authenticated cache and never overwrites metrics.
+ assert.equal(await (await call('/api/work-automations')).json(),null);
+ assert.equal((await mf.dispatchFetch(new URL('/api/work-automations',url))).status,401);
+ const automationSnapshot={observedAt:new Date().toISOString(),automations:[{id:'weekly-issues',label:'每周问题提醒',source:'aliyun',kind:'push',state:'failure',at:new Date().toISOString(),nextAt:null,lastPush:{state:'success',at:new Date().toISOString()}}]};
+ const pushAutomation=async data=>{const body=JSON.stringify(data),timestamp=String(Date.now()),signature=createHmac('sha256',dashboardSecret).update(timestamp+'.'+body).digest('hex');return mf.dispatchFetch(new URL('/api/work-automations/push',url),{method:'POST',headers:{'Content-Type':'application/json','X-Dashboard-Timestamp':timestamp,'X-Dashboard-Signature':signature},body});};
+ assert.equal((await mf.dispatchFetch(new URL('/api/work-automations/push',url),{method:'POST',body:JSON.stringify(automationSnapshot)})).status,401);
+ assert.equal((await (await pushAutomation(automationSnapshot)).json()).stored,true);
+ assert.equal((await (await pushAutomation(automationSnapshot)).json()).stored,false);
+ const invalidAutomation=structuredClone(automationSnapshot);invalidAutomation.automations[0].state='delivered-maybe';assert.equal((await pushAutomation(invalidAutomation)).status,400);
+ assert.deepEqual(await (await call('/api/work-automations')).json(),automationSnapshot);
+ assert.deepEqual(await (await call('/api/project-dashboard')).json(),levelsSnapshot);
  const beauty={id:'synthetic-beauty',title:'隔离护肤记录',category:'skincare',date:'2026-11-08',products:'演示产品',detail:'隔离检查'};
  assert.equal((await call('/api/workspace/patch?scope=personal',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,404);
  assert.equal((await call('/api/workspace/patch?scope=work',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,400);

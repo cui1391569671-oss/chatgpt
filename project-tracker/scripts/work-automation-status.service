@@ -1,0 +1,13 @@
+[Unit]
+Description=Publish work automation status only
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/root/project-dashboard-collector
+Environment=PROJECT_DASHBOARD_URL=https://tracker.managementplatformlee.com/api/work-automations/push
+Environment=PROJECT_DASHBOARD_SECRET_FILE=/root/project-dashboard-collector/sync-secret
+ExecStart=/bin/bash -o pipefail -c '/usr/bin/python3 /root/project-dashboard-collector/work_automation_status.py | /usr/bin/node /root/project-dashboard-collector/push-project-dashboard.mjs'
+TimeoutStartSec=180
+UMask=0077
