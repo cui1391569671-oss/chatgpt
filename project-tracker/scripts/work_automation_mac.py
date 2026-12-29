@@ -10,7 +10,7 @@ UTC = timezone.utc
 TZ = timezone(timedelta(hours=8))
 HOME = Path.home()
 LOGS = HOME / '.config/dida-calendar-sync/runtime/.sync'
-CHAT = HOME / 'Documents/ChatGPT/嘀嗒清单同步/.sync/chat-alert-state.json'
+CHAT = LOGS / 'chat-alert-state.json'
 REMOTE = 'umask 077; f=$(mktemp /root/project-dashboard-collector/mac-work-status.XXXXXX) && cat > "$f" && mv -f "$f" /root/project-dashboard-collector/mac-work-status.json'
 
 
