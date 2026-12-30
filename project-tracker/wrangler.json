@@ -15,5 +15,18 @@
       "database_name": "project-tracker-db",
       "database_id": "SET_DATABASE_ID_BEFORE_DEPLOY"
     }
+  ],
+  "secrets_store_secrets": [
+    {
+      "binding": "DIDA_SHARED_TOKEN",
+      "store_id": "SET_SECRETS_STORE_ID_BEFORE_DEPLOY",
+      "secret_name": "DIDA_API_TOKEN"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SERVICE_HUB_STATE",
+      "id": "SET_SERVICE_HUB_KV_ID_BEFORE_DEPLOY"
+    }
   ]
 }

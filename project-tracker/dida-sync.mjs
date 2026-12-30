@@ -1,4 +1,5 @@
 import {didaWorkProject,openDidaTools} from './dida-connection.mjs';
+import {resolveTrackerDidaCredential,recordTrackerDidaSuccess} from './dida-credentials.mjs';
 
 const zone='Asia/Shanghai';
 const origin='https://tracker.managementplatformlee.com';
@@ -54,7 +55,8 @@ async function syncProject(db,call,projectId,scope,workspace){
 }
 
 export async function syncDida(env,state,fetcher=fetch){
- if(!env.DIDA_API_TOKEN)return;
+ const didaCredential=await resolveTrackerDidaCredential(env);
+ if(!didaCredential.token)return;
  const projects=[['work',env.DIDA_PROJECT_ID||didaWorkProject,state.workWorkspace],['personal',env.DIDA_PERSONAL_PROJECT_ID,state.workspace]].filter(([,id,workspace])=>id&&Array.isArray(workspace?.tasks));
  if(!projects.length)return;
  if(projects.length===2&&projects[0][1]===projects[1][1])throw new Error('工作与私人待办需要分别配置滴答清单');
@@ -65,10 +67,11 @@ export async function syncDida(env,state,fetcher=fetch){
  if(!lease.meta.changes)return;
  try{
   await db.prepare('CREATE TABLE IF NOT EXISTS dida_sync_seen (project TEXT NOT NULL, scope TEXT NOT NULL, source TEXT NOT NULL, PRIMARY KEY (project,scope,source))').run();
-  const call=await openDidaTools(env.DIDA_API_TOKEN,fetcher);
+  const call=await openDidaTools(didaCredential.token,fetcher);
   const results=await Promise.allSettled(projects.map(([scope,projectId,workspace])=>syncProject(db,call,projectId,scope,workspace)));
   const failure=results.find(result=>result.status==='rejected');
   if(failure)throw failure.reason;
+  await recordTrackerDidaSuccess(env,didaCredential.source);
  }finally{
   await db.prepare('DELETE FROM dida_sync_lock WHERE id=1 AND expires=?').bind(expires).run();
  }
