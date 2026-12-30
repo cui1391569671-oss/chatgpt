@@ -36,6 +36,8 @@ function dashboardChart(card,data){
 const automationStatusLabels={success:'成功',failure:'失败',no_update:'无需推送',unknown:'待核验',inactive:'已停用',scheduled:'待首次运行',running:'运行中'};
 const automationSourceLabels={aliyun:'阿里云',mac:'本机',codex:'Codex'};
 const automationKindLabels={push:'推送',sync:'同步',submit:'登记',collection:'采集'};
+const automationSoftwareIds={'task-completion':'dingtalk','task-overdue':'dingtalk','weekly-issues':'dingtalk','worktime-reminder':'teambition','worktime-confirmation':'teambition','weekly-report':'teambition','worktime-submit':'teambition','pm012-overdue':'dingtalk','dashboard-collector':'workbench','calendar-sync':'dida','calendar-alert':'dida'};
+const automationSoftwareLabels={dingtalk:'钉钉',teambition:'Teambition',dida:'滴答清单',workbench:'工作台'};
 function automationLabel(item){return item.state==='success'&&item.kind==='push'?'已投递':item.state==='no_update'&&item.kind!=='push'?'无需执行':automationStatusLabels[item.state]||'待核验';}
 function renderWorkAutomations(){
  const state=workAutomationSnapshot;
@@ -44,12 +46,15 @@ function renderWorkAutomations(){
  const order={failure:0,unknown:1,running:2,scheduled:3,success:4,no_update:5,inactive:6};
  const rows=[...items].sort((a,b)=>(order[a.state]??9)-(order[b.state]??9)).map(item=>{
   const delivery=item.lastPush?'<span class="automation-last-push" data-state="'+esc(item.lastPush.state)+'">'+esc(item.lastPush.state==='success'?'已投递':item.lastPush.state==='failure'?'失败':'待核验')+' · '+esc(dashboardTime(item.lastPush.at))+'</span>':'<span class="dashboard-muted">'+(item.kind==='push'?'未记录':'—')+'</span>';
-  return '<li class="automation-row"><div class="automation-name"><strong>'+esc(item.label)+'</strong><small>'+esc(automationSourceLabels[item.source]||'')+' · '+esc(automationKindLabels[item.kind]||'')+'</small></div><span class="dashboard-job-result" data-state="'+esc(item.state)+'">'+esc(automationLabel(item))+'</span><div class="automation-time"><span>'+esc(dashboardTime(item.at))+'</span><small>下次 '+esc(item.nextAt?dashboardTime(item.nextAt):'—')+'</small></div><div class="automation-delivery">'+delivery+'</div></li>';
+  const software=Object.hasOwn(automationSoftwareIds,item.id)?automationSoftwareIds[item.id]:'workbench';
+  const icon=software==='dingtalk'?projectDashboardIcons.dingtalk:projectAutomationIcons[software];
+  const softwareLabel=automationSoftwareLabels[software];
+  return '<li class="automation-row"><div class="automation-name"><img class="automation-task-icon" src="'+esc(icon)+'" alt="'+esc(softwareLabel)+'" title="'+esc(softwareLabel)+'" width="22" height="22"><strong>'+esc(item.label)+'</strong><small>'+esc(automationSourceLabels[item.source]||'')+' · '+esc(automationKindLabels[item.kind]||'')+'</small></div><div class="automation-frequency"><span class="automation-frequency-label">推送频次</span>'+esc(item.frequency||'未采集')+'</div><span class="dashboard-job-result" data-state="'+esc(item.state)+'">'+esc(automationLabel(item))+'</span><div class="automation-time"><span>'+esc(dashboardTime(item.at))+'</span><small>下次 '+esc(item.nextAt?dashboardTime(item.nextAt):'—')+'</small></div><div class="automation-delivery">'+delivery+'</div></li>';
  }).join('');
  const failures=items.filter(item=>item.state==='failure').length;
  const header='<header class="automation-header"><h2>工作定时推送</h2><div class="automation-header-meta">'+(state?'<span>'+esc(dashboardTime(state.observedAt))+(stale?' · 数据已过期':'')+'</span>':'')+(failures?'<span class="dashboard-job-result" data-state="failure">'+failures+' 项失败</span>':'')+'</div></header>';
  const status=workAutomationError?'<p role="alert" class="form-error">读取运行状态失败，请刷新。</p>':'';
- return '<section class="work-automation-panel" aria-label="工作定时推送">'+header+status+(rows?'<div class="automation-column-head" aria-hidden="true"><span>任务</span><span>最近执行</span><span>执行时间 / 下次</span><span>最近投递</span></div><ul class="automation-list">'+rows+'</ul>':'<div class="workspace-state" data-state="'+(projectDashboardLoading?'loading':'empty')+'" role="status"><strong>'+(projectDashboardLoading?'正在读取运行状态…':'暂无采集记录')+'</strong></div>')+'</section>';
+ return '<section class="work-automation-panel" aria-label="工作定时推送">'+header+status+(rows?'<div class="automation-column-head" aria-hidden="true"><span>任务</span><span>推送频次</span><span>最近执行</span><span>执行时间 / 下次</span><span>最近投递</span></div><ul class="automation-list">'+rows+'</ul>':'<div class="workspace-state" data-state="'+(projectDashboardLoading?'loading':'empty')+'" role="status"><strong>'+(projectDashboardLoading?'正在读取运行状态…':'暂无采集记录')+'</strong></div>')+'</section>';
 }
 function paintProjectDashboard(){
  const host=document.getElementById('projectDashboard');

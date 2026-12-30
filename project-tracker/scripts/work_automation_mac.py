@@ -34,7 +34,8 @@ def launch_facts():
         missing = 'Could not find service' in result.stderr or 'Could not find service' in result.stdout
         return {'loaded': False if missing else None, 'running': None}
     running = re.search(r'^\s*state = running\s*$', result.stdout, re.MULTILINE) is not None
-    return {'loaded': True, 'running': running}
+    interval = re.search(r'^\s*run interval = (\d+) seconds\s*$', result.stdout, re.MULTILINE)
+    return {'loaded': True, 'running': running, 'intervalSeconds': int(interval[1]) if interval else None}
 
 
 def notification_facts():

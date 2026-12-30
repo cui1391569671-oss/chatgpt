@@ -6,9 +6,11 @@ import {readFileSync} from 'node:fs';
 const read=name=>readFileSync(new URL('../'+name,import.meta.url),'utf8');
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const source=read('project-dashboard-adapter.js');
+const iconLine=read('workbench.html').split('\n').find(line=>line.startsWith('const projectAutomationIcons='));
+const projectAutomationIcons=JSON.parse(iconLine.slice('const projectAutomationIcons='.length,-1));
 function render(snapshot,automationSnapshot=null){
  const host={innerHTML:''};
- const context=vm.createContext({document:{getElementById:()=>host,addEventListener(){}},setInterval(){},MutationObserver:class{observe(){}},esc,projectDashboardIcons:{dingtalk:'ding.png',english:'english.svg'},snapshot,automationSnapshot});
+ const context=vm.createContext({document:{getElementById:()=>host,addEventListener(){}},setInterval(){},MutationObserver:class{observe(){}},esc,projectDashboardIcons:{dingtalk:'ding.png',english:'english.svg'},projectAutomationIcons,snapshot,automationSnapshot});
  vm.runInContext(source+'\nprojectDashboardSnapshot=snapshot;workAutomationSnapshot=automationSnapshot;paintProjectDashboard();',context);
  return host.innerHTML;
 }
@@ -50,9 +52,9 @@ test('overview success rate uses only verified active jobs and leaves missing da
  assert.match(render(null),/dashboard-ring-text"><strong>—<\/strong>/);
 });
 test('work automation panel separates failed runs, no-push checks, and verified deliveries',()=>{
- const data={observedAt:new Date().toISOString(),automations:[{id:'weekly-issues',label:'每周问题提醒',source:'aliyun',kind:'push',state:'failure',at:null,nextAt:null,lastPush:{state:'success',at:new Date().toISOString()}},{id:'task-completion',label:'完成通知',source:'aliyun',kind:'push',state:'no_update',at:null,nextAt:null},{id:'weekly-report',label:'每周周报推送',source:'aliyun',kind:'push',state:'scheduled',at:null,nextAt:null}]};
+ const data={observedAt:new Date().toISOString(),automations:[{id:'weekly-issues',label:'每周问题提醒',frequency:'每周一 09:00',source:'aliyun',kind:'push',state:'failure',at:null,nextAt:null,lastPush:{state:'success',at:new Date().toISOString()}},{id:'task-completion',label:'完成通知',source:'aliyun',kind:'push',state:'no_update',at:null,nextAt:null},{id:'weekly-report',label:'每周周报推送',source:'aliyun',kind:'push',state:'scheduled',at:null,nextAt:null}]};
  const html=render(snapshot,data);
- assert.match(html,/工作定时推送/);assert.match(html,/1 项定时任务执行失败/);assert.match(html,/无需推送/);assert.match(html,/待首次运行/);assert.match(html,/已投递/);
+ assert.match(html,/工作定时推送/);assert.match(html,/推送频次/);assert.match(html,/<img class="automation-task-icon" src="ding.png" alt="钉钉"/);assert.match(html,/class="automation-task-icon"[^>]*alt="Teambition"/);assert.equal((html.match(/class="automation-task-icon"/g)||[]).length,3);assert.match(html,/每周一 09:00/);assert.match(html,/未采集/);assert.match(html,/1 项定时任务执行失败/);assert.match(html,/无需推送/);assert.match(html,/待首次运行/);assert.match(html,/已投递/);
  assert.match(html,/dashboard-hero-count">0<span> \/ 1<\/span>/);
  const stale={...data,observedAt:'2000-01-01T00:00:00Z'};assert.match(render(snapshot,stale),/运行状态已过期/);
 });
@@ -62,4 +64,8 @@ test('generated workbench dashboard embeds the two-card source and only active i
  const iconLine=block.split('\n').find(line=>line.startsWith('const projectDashboardIcons='));
  const icons=JSON.parse(iconLine.slice('const projectDashboardIcons='.length,-1));
  assert.deepEqual(Object.keys(icons),['dingtalk','english']);
+ assert.deepEqual(Object.keys(projectAutomationIcons),['teambition','dida','workbench']);
+ assert.ok(projectAutomationIcons.teambition.startsWith('data:image/png;base64,'));
+ assert.ok(projectAutomationIcons.dida.startsWith('data:image/png;base64,'));
+ assert.ok(projectAutomationIcons.workbench.startsWith('data:image/svg+xml;base64,'));
 });

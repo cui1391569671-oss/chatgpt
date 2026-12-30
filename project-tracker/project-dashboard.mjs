@@ -83,6 +83,7 @@ function validWorkAutomationSnapshot(input,now){
  for(const item of input.automations){
   if(!item||typeof item.id!=='string'||!/^[-a-z0-9]{1,60}$/.test(item.id)||ids.has(item.id)||typeof item.label!=='string'||!item.label.trim()||item.label.length>60||!automationSources.includes(item.source)||!automationKinds.includes(item.kind)||!automationStates.includes(item.state)||!nullableTime(item.at)||!nullableTime(item.nextAt))return false;
   if(item.at!==null&&Date.parse(item.at)>now+60000)return false;
+  if(item.frequency!=null&&(typeof item.frequency!=='string'||!item.frequency.trim()||item.frequency.length>120))return false;
   if(item.lastPush!=null&&(!['success','failure','unknown'].includes(item.lastPush.state)||!validTime(item.lastPush.at)||Date.parse(item.lastPush.at)>now+60000||item.kind!=='push'))return false;
   ids.add(item.id);
  }
@@ -98,7 +99,7 @@ export async function workAutomationsPush(request,env){
  if(signed.error)return signed.error;
  const {input,now}=signed;
  if(!validWorkAutomationSnapshot(input,now))return json({error:'Invalid automation status snapshot'},400);
- const payload={observedAt:new Date(input.observedAt).toISOString(),automations:input.automations.map(({id,label,source,kind,state,at,nextAt,lastPush})=>({id,label,source,kind,state,at,nextAt,lastPush:lastPush?{state:lastPush.state,at:lastPush.at}:null}))};
+ const payload={observedAt:new Date(input.observedAt).toISOString(),automations:input.automations.map(({id,label,source,kind,state,at,nextAt,lastPush,frequency})=>({id,label,source,kind,state,at,nextAt,lastPush:lastPush?{state:lastPush.state,at:lastPush.at}:null,...(frequency!=null?{frequency}: {})}))};
  await env.DB.prepare(workAutomationTable).run();
  const result=await env.DB.prepare('INSERT INTO work_automation_status(id,observed_at,payload) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET observed_at=excluded.observed_at,payload=excluded.payload WHERE excluded.observed_at>work_automation_status.observed_at').bind(Date.parse(payload.observedAt),JSON.stringify(payload)).run();
  return json({ok:true,stored:result.meta.changes>0});

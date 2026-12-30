@@ -54,6 +54,11 @@ try{
  assert.equal((await (await pushAutomation(automationSnapshot)).json()).stored,false);
  const invalidAutomation=structuredClone(automationSnapshot);invalidAutomation.automations[0].state='delivered-maybe';assert.equal((await pushAutomation(invalidAutomation)).status,400);
  assert.deepEqual(await (await call('/api/work-automations')).json(),automationSnapshot);
+ const withFrequency=structuredClone(automationSnapshot);withFrequency.observedAt=new Date(Date.parse(automationSnapshot.observedAt)+1).toISOString();withFrequency.automations[0].frequency='每周一 09:00';
+ const invalidFrequency=structuredClone(withFrequency);invalidFrequency.automations[0].frequency='x'.repeat(121);assert.equal((await pushAutomation(invalidFrequency)).status,400);
+ assert.equal((await (await pushAutomation(withFrequency)).json()).stored,true);
+ assert.deepEqual(await (await call('/api/work-automations')).json(),withFrequency);
+ assert.equal((await (await pushAutomation(automationSnapshot)).json()).stored,false);
  assert.deepEqual(await (await call('/api/project-dashboard')).json(),levelsSnapshot);
  const beauty={id:'synthetic-beauty',title:'隔离护肤记录',category:'skincare',date:'2026-11-08',products:'演示产品',detail:'隔离检查'};
  assert.equal((await call('/api/workspace/patch?scope=personal',{operations:[{collection:'beautyRecords',id:beauty.id,action:'create',record:beauty}]})).status,404);

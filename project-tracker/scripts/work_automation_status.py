@@ -115,16 +115,76 @@ def result_state(key, log, successful):
     return 'unknown'
 
 
+
+WEEKDAYS = {'Mon': '一', 'Tue': '二', 'Wed': '三', 'Thu': '四', 'Fri': '五', 'Sat': '六', 'Sun': '日'}
+
+
+def calendar_frequency(expression):
+    """Format the recurring systemd calendar expressions used by work jobs."""
+    parts = expression.split()
+    if parts and parts[-1] in ('Asia/Shanghai', 'CST'):
+        parts.pop()
+    if len(parts) not in (2, 3) or parts[-2] != '*-*-*':
+        return None
+    time = parts[-1]
+    hour, minute, second = (time.split(':') + ['', ''])[:3]
+    if second != '00':
+        return None
+    if len(parts) == 2 and hour == '*':
+        if minute == '*':
+            return '每分钟'
+        if re.fullmatch(r'\d{2}', minute):
+            return f'每小时 {int(minute)} 分'
+        interval = re.fullmatch(r'00/(\d+)', minute)
+        if interval and int(interval[1]) > 0:
+            return f'每 {int(interval[1])} 分钟'
+    elif re.fullmatch(r'\d{2}:\d{2}:00', time):
+        if len(parts) == 2:
+            return f'每天 {hour}:{minute}'
+        days = parts[0]
+        if days in WEEKDAYS:
+            return f'每周{WEEKDAYS[days]} {hour}:{minute}'
+        bounds = days.split('..')
+        if len(bounds) == 2 and all(day in WEEKDAYS for day in bounds):
+            return f'周{WEEKDAYS[bounds[0]]}至周{WEEKDAYS[bounds[1]]} {hour}:{minute}'
+        selected = days.split(',')
+        if all(day in WEEKDAYS for day in selected):
+            return f'每周{"、".join(WEEKDAYS[day] for day in selected)} {hour}:{minute}'
+    return None
+
+
+def timer_frequency(raw):
+    expressions = re.findall(r'OnCalendar=([^;]+?)\s*;', raw or '')
+    frequencies = [calendar_frequency(item.strip()) for item in expressions]
+    return '；'.join(frequencies) if frequencies and all(frequencies) else None
+
+
+def interval_frequency(seconds):
+    if type(seconds) is not int or seconds <= 0:
+        return None
+    if seconds % 3600 == 0:
+        return f'每 {seconds // 3600} 小时'
+    if seconds % 60 == 0:
+        return f'每 {seconds // 60} 分钟'
+    return f'每 {seconds} 秒'
+
 def read_job(key, label, unit, kind, now):
     row = {'id': key, 'label': label, 'source': 'aliyun', 'kind': kind, 'state': 'unknown', 'at': None, 'nextAt': None}
     try:
-        timer = properties(unit + '.timer', ['UnitFileState', 'ActiveState', 'LastTriggerUSec', 'NextElapseUSecRealtime'])
+        timer = properties(unit + '.timer', ['UnitFileState', 'ActiveState', 'LastTriggerUSec', 'NextElapseUSecRealtime', 'TimersCalendar'])
         svc = properties(unit + '.service', ['Result', 'ExecMainStatus', 'ExecMainStartTimestamp', 'ExecMainExitTimestamp', 'ActiveState'])
         triggered = parse_systemd(timer.get('LastTriggerUSec'))
         next_at = parse_systemd(timer.get('NextElapseUSecRealtime'))
         start = parse_systemd(svc.get('ExecMainStartTimestamp'))
         end = parse_systemd(svc.get('ExecMainExitTimestamp'))
         row['nextAt'] = stamp(next_at)
+        frequency = timer_frequency(timer.get('TimersCalendar'))
+        if frequency:
+            row['frequency'] = frequency
+            if key == 'task-completion':
+                row['frequency'] += '检查'
+            elif key == 'worktime-submit':
+                row['frequency'] += '（法定工作日登记）'
         if kind == 'push':
             if key == 'worktime-confirmation':
                 row['lastPush'] = receipt_status(WORKTIME / 'worktime-confirmations')
@@ -217,9 +277,9 @@ def classify_mac(value, now):
         alert = 'failure'
     return [
         {'id': 'calendar-sync', 'label': MAC_ROWS[0][1], 'source': 'mac', 'kind': 'sync',
-         'state': state, 'at': stamp(recent), 'nextAt': None},
+         'state': state, 'at': stamp(recent), 'nextAt': None, 'frequency': interval_frequency(sync.get('intervalSeconds'))},
         {'id': 'calendar-alert', 'label': MAC_ROWS[1][1], 'source': 'mac', 'kind': 'push',
-         'state': alert, 'at': stamp(recent), 'nextAt': None, 'lastPush': last_push},
+         'state': alert, 'at': stamp(recent), 'nextAt': None, 'lastPush': last_push, 'frequency': '每次故障一次'},
     ]
 
 
