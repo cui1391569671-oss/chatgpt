@@ -1,6 +1,18 @@
+export const didaCredentialUnavailable = '暂时无法读取滴答清单凭据，请稍后重试';
+
+export function hasTrackerDidaCredential(env){
+ return Boolean(env.DIDA_SHARED_TOKEN || legacyDidaToken(env));
+}
+
+function legacyDidaToken(env){
+ const token=env.DIDA_API_TOKEN;
+ return typeof token==='string'&&token.trim()?token:'';
+}
+
 // Central account secret. The legacy binding is used only as a safe migration fallback.
 export async function resolveTrackerDidaCredential(env){
- const old=typeof env.DIDA_API_TOKEN==='string'?env.DIDA_API_TOKEN:'';
+ const old=legacyDidaToken(env);
+ if(!env.DIDA_SHARED_TOKEN)return {token:old,source:'legacy-unavailable'};
  try{
   const token=await env.DIDA_SHARED_TOKEN.get();
   if(typeof token!=='string'||!token.trim())throw new Error('missing-shared-token');

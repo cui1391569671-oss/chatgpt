@@ -1,5 +1,5 @@
 import {didaWorkProject,openDidaTools} from './dida-connection.mjs';
-import {resolveTrackerDidaCredential,recordTrackerDidaSuccess} from './dida-credentials.mjs';
+import {didaCredentialUnavailable,hasTrackerDidaCredential,resolveTrackerDidaCredential,recordTrackerDidaSuccess} from './dida-credentials.mjs';
 
 const zone='Asia/Shanghai';
 const origin='https://tracker.managementplatformlee.com';
@@ -55,8 +55,9 @@ async function syncProject(db,call,projectId,scope,workspace){
 }
 
 export async function syncDida(env,state,fetcher=fetch){
+ if(!hasTrackerDidaCredential(env))return;
  const didaCredential=await resolveTrackerDidaCredential(env);
- if(!didaCredential.token)return;
+ if(!didaCredential.token)throw new Error(didaCredentialUnavailable);
  const projects=[['work',env.DIDA_PROJECT_ID||didaWorkProject,state.workWorkspace],['personal',env.DIDA_PERSONAL_PROJECT_ID,state.workspace]].filter(([,id,workspace])=>id&&Array.isArray(workspace?.tasks));
  if(!projects.length)return;
  if(projects.length===2&&projects[0][1]===projects[1][1])throw new Error('工作与私人待办需要分别配置滴答清单');
