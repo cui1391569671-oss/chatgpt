@@ -1,5 +1,6 @@
 import {dashboardRead,dashboardPush,workAutomationsRead,workAutomationsPush} from './project-dashboard.mjs';
 import {syncDida} from './dida-sync.mjs';
+import {didaCredentialUnavailable,hasTrackerDidaCredential,resolveTrackerDidaCredential} from './dida-credentials.mjs';
 import {inspectDidaConnection,sendDidaTest,updateDidaTestReminder} from './dida-connection.mjs';
 import {deepseekRoute} from './deepseek.mjs';
 import {validBeautyRecords} from './beauty-records.mjs';
@@ -237,7 +238,9 @@ async function fetchRoute(request,env,ctx){
     if(request.method==='GET')return new Response('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>测试待办提醒</title><main><h1>测试待办提醒</h1><form method="post"><label>日期 <input type="date" name="date" required></label> <label>北京时间 <input type="time" name="time" required></label> <button type="submit">通过接口保存并提前 5 分钟提醒</button></form></main>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}});
     if(request.method!=='POST')return json({error:'Method not allowed'},405);
     if(request.headers.get('Origin')!==url.origin)return json({error:'Invalid origin'},403);
-    if(!env.DIDA_API_TOKEN)return json({error:'滴答清单未配置'},503);
+    if(!hasTrackerDidaCredential(env))return json({error:'滴答清单未配置'},503);
+    const {token}=await resolveTrackerDidaCredential(env);
+    if(!token)return json({error:didaCredentialUnavailable},503);
     const row=await env.DB.prepare('SELECT result FROM dida_test_receipts WHERE result IS NOT NULL ORDER BY day DESC LIMIT 1').first();
     if(!row)return json({error:'未找到测试待办'},404);
     let fields;
@@ -248,13 +251,15 @@ async function fetchRoute(request,env,ctx){
     const timestamp=Date.parse(date+'T'+time+':00+08:00');
     if(!Number.isFinite(timestamp)||new Date(timestamp+28800000).toISOString().slice(0,10)!==date)return json({error:'日期无效'},400);
     if(timestamp-300000<=Date.now())return json({error:'提前五分钟的提醒时间已过'},400);
-    try{return json(await updateDidaTestReminder(env.DIDA_API_TOKEN,JSON.parse(row.result),date,time));}
+    try{return json(await updateDidaTestReminder(token,JSON.parse(row.result),date,time));}
     catch{return json({error:'滴答清单未确认提醒更新'},502);}
    }
    if(url.pathname==='/api/account/dida/test'&&request.method==='GET')return new Response('<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>滴答清单连接测试</title><main><h1>滴答清单连接测试</h1><p>发送一条测试待办到指定清单。</p><form method="post" action="/api/account/dida/test"><button type="submit">发送测试待办</button></form></main>',{headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'none'; form-action 'self'; frame-ancestors 'none'"}});
    if(url.pathname==='/api/account/dida/test'&&request.method==='POST'){
     if(request.headers.get('Origin')!==url.origin)return json({error:'Invalid origin'},403);
-    if(!env.DIDA_API_TOKEN)return json({error:'滴答清单未配置'},503);
+    if(!hasTrackerDidaCredential(env))return json({error:'滴答清单未配置'},503);
+    const {token}=await resolveTrackerDidaCredential(env);
+    if(!token)return json({error:didaCredentialUnavailable},503);
     await env.DB.prepare('CREATE TABLE IF NOT EXISTS dida_test_receipts (day TEXT PRIMARY KEY, result TEXT)').run();
     const day=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Shanghai'});
     const claim=await env.DB.prepare('INSERT OR IGNORE INTO dida_test_receipts(day) VALUES (?)').bind(day).run();
@@ -263,13 +268,15 @@ async function fetchRoute(request,env,ctx){
      return row?.result?json(JSON.parse(row.result)):json({error:'今天已尝试发送，请先检查清单，避免重复创建'},409);
     }
     try{
-     const result=await sendDidaTest(env.DIDA_API_TOKEN);
+     const result=await sendDidaTest(token);
      await env.DB.prepare('UPDATE dida_test_receipts SET result=? WHERE day=?').bind(JSON.stringify(result),day).run();
      return json(result);
     }catch{return json({error:'发送结果未确认，请先检查滴答清单'},502);}
    }
    if(url.pathname==='/api/account/dida/status'&&request.method==='GET'){
-    try{return json(await inspectDidaConnection(env.DIDA_API_TOKEN));}
+    const {token}=await resolveTrackerDidaCredential(env);
+    if(!token&&hasTrackerDidaCredential(env))return json({error:didaCredentialUnavailable},503);
+    try{return json(await inspectDidaConnection(token));}
     catch{return json({error:'滴答清单连接失败，请核对 API 口令'},502);}
    }
    if(url.pathname==='/api/reminders'&&request.method==='GET'){const scope=url.searchParams.get('scope');if(!['work','personal'].includes(scope))return json({error:'Invalid scope'},400);const coreItems=scope==='work'?await readProjectCoreItems(env):[];return json({tasks:reminderTasks(await readState(env.DB),scope,coreItems)});}
@@ -308,7 +315,7 @@ export default {
  },
  async scheduled(event,env,ctx){
   if(event.cron==='*/5 * * * *'){
-   if(!env.DIDA_API_TOKEN)return;
+   if(!hasTrackerDidaCredential(env))return;
    ctx.waitUntil(readState(env.DB).then(state=>syncDida(env,state)));
    return;
   }

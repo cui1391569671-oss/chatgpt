@@ -8,6 +8,7 @@
 生产分支 main；根目录 project-tracker。
 构建命令 npm run build；部署前执行 npm run verify，部署命令 npx wrangler deploy --keep-vars。本地 npm run deploy 会先完整构建并验证。
 构建变量 CF_D1_DATABASE_ID 填现有 project-tracker-db 数据库 ID。
+滴答清单从 Cloudflare 账号级 Secrets Store 的 `DIDA_SHARED_TOKEN` 绑定读取（密钥名称 `DIDA_API_TOKEN`，不向仓库写入明文）；生产构建变量 `CF_SECRETS_STORE_ID`、`CF_SERVICE_HUB_KV_ID` 分别指向既有统一仓库和同步状态 KV，不硬编码资源 ID。两个值均须配置，否则部署前失败，防止新版本丢失绑定。工作台通过原有每5分钟调度同步；成功后仅记录来源、时间、状态。旧 Worker 本地密钥只作迁移期同值核对与回退，真实后台验证成功后方可移除。
 保留运行时 TRACKER_USER、TRACKER_PASSWORD Secrets。
 可设置监听路径 project-tracker/**。
 部署不执行初始化 SQL，不改写项目数据。现有数据库需已初始化。
