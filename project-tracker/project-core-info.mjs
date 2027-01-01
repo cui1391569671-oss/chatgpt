@@ -14,7 +14,7 @@ export async function readProjectCoreItems(env){
   const row=await env.DB.prepare('SELECT payload FROM project_core_information WHERE id=1').first();
   if(!row)return [];
   const payload=JSON.parse(row.payload);
-  return Array.isArray(payload?.items)?payload.items:[];
+  return Array.isArray(payload?.items)?[...payload.items,...(Array.isArray(payload.archivedItems)?payload.archivedItems:[])]:[];
  }catch{return [];}
 }
 
