@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import vm from 'node:vm';
+import {createHmac} from 'node:crypto';
+import {projectCorePushRoute} from './project-core-sync.mjs';
+import {readProjectCoreItems} from './project-core-info.mjs';
+import {PROJECT_CORE_SOURCE_ID,parseProjectCoreSheets} from './project-core-sheet.mjs';
+const sample=(id,code)=>({id,name:'Synthetic '+code,rows:[['项目编号',code,'项目名称','Synthetic '+code],['05 供货范围'],['1','四向车','','演示内容'],['2','工作站系统'],['06 商务与金额']]});
+const source=sheets=>({spreadsheetId:PROJECT_CORE_SOURCE_ID,title:'Synthetic',sheets});
+const payload=(...sheets)=>({...parseProjectCoreSheets(source(sheets),'2027-01-01'),automationInstalled:true});
+const a=sample(11,'QA001'),b=sample(22,'QA002'),c=sample(33,'QA003');
+const secret='synthetic-test-secret-not-production-12345';
+const signed=(body,stamp)=>{const raw=JSON.stringify(body);return new Request('https://test.invalid/api/project-core-information/push',{method:'POST',headers:{'Content-Type':'application/json','X-Project-Core-Timestamp':String(stamp),'X-Project-Core-Signature':createHmac('sha256',secret).update(stamp+'.'+raw).digest('hex')},body:raw});};
+function db(seed){let data=seed?JSON.stringify(seed):null,writes=0;return {get value(){return JSON.parse(data)},get writes(){return writes},prepare(sql){let args;return {bind(...a){args=a;return this},async first(){return data?{payload:data}:null},async run(){if(sql.startsWith('CREATE'))return {};if(data&&data!==args[1])return {meta:{changes:0}};data=args[0];writes++;return {meta:{changes:1}}}}}}}
+const stamp=Date.now()-5000;
+const base={...payload(a,b,c),syncVersion:stamp-1};
+const call=(DB,body,ids,at=stamp)=>projectCorePushRoute(signed(body,at),{DB,PROJECT_CORE_SYNC_SECRET:secret,...(ids===undefined?{}:{PROJECT_CORE_ARCHIVED_SHEET_IDS:ids})});
+test('placeholder is skipped only when blank, valid data remains and partial data fails',()=>{assert(!payload(a).items[0].supplyScope.includes('工作站系统'));const filled=JSON.parse(JSON.stringify(a));filled.rows[3][3]='TEST';assert.match(payload(filled).items[0].supplyScope,/工作站系统：TEST/);filled.rows[3][3]='';filled.rows[3][6]='1';assert.throws(()=>payload(filled),/供货条目缺少/);});
+test('bound GAS parser is generated from the same canonical parser',()=>{const ctx={};vm.createContext(ctx);vm.runInContext(fs.readFileSync(new URL('./google-apps-script/project-core-sync.gs',import.meta.url),'utf8'),ctx);assert.deepEqual(JSON.parse(JSON.stringify(ctx.parseProjectCoreSheets(source([a,b]),'2027-01-01'))),parseProjectCoreSheets(source([a,b]),'2027-01-01'));});
+test('archive explicitly confirmed stable sheet, active rows update and archived data stays exact',async()=>{const DB=db(base);let res=await call(DB,payload(a,c),'[22]');assert.equal(res.status,200);assert.deepEqual(DB.value.archivedItems,[base.items[1]]);assert.equal(DB.value.items.length,2);assert.equal((await res.json()).archivedCount,1);assert.equal((await call(DB,payload(a,c),'[22]',stamp+1)).status,200);assert.deepEqual(DB.value.archivedItems,[base.items[1]]);assert.equal((await call(DB,payload(a,c),undefined,stamp+2)).status,200);assert.deepEqual(DB.value.archivedItems,[base.items[1]]);assert.equal((await readProjectCoreItems({DB})).length,3);});
+test('unexpected missing sheet, invalid configuration, and unknown approval fail closed',async()=>{for(const ids of [undefined,'[]','[22,22]','{bad','[999]','[22]']){const DB=db(base);const result=await call(DB,payload(a),ids);assert.equal(result.status,409);assert.deepEqual(DB.value,base);assert.equal(DB.writes,0);}});
+test('active sheet cannot be archived and archived identity cannot silently reactivate or be reused',async()=>{let DB=db(base);assert.equal((await call(DB,payload(a,b,c),'[22]')).status,409);assert.equal((await call(DB,payload(a,c),'[22]')).status,200);assert.equal((await call(DB,payload(a,b,c),undefined,stamp+1)).status,409);assert.equal((await call(DB,payload(a,c,sample(99,'QA002')),undefined,stamp+1)).status,409);assert.equal(DB.value.archivedItems.length,1);});
+test('wrong signature and stale request never change archived data',async()=>{let DB=db(base);assert.equal((await call(DB,payload(a,c),'[22]')).status,200);assert.equal((await call(DB,payload(a,c),'[22]',stamp-2)).status,409);const req=signed(payload(a,c),stamp+1);req.headers.set('X-Project-Core-Signature','0'.repeat(64));assert.equal((await projectCorePushRoute(req,{DB,PROJECT_CORE_SYNC_SECRET:secret,PROJECT_CORE_ARCHIVED_SHEET_IDS:'[22]'})).status,401);assert.equal(DB.writes,1);});
