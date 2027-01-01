@@ -95,6 +95,8 @@ function parseProjectCoreSheets(source,day){
    if(/^\d+\s+/.test(text(row[0])))break;
    if(!/^\d+$/.test(text(row[0])))continue;
    const module=text(row[1]),content=text(row[3]),note=text(row[11]);
+   // The named template row may be entirely unfilled; never ignore partial data.
+   if(module==='工作站系统'&&!row.slice(2).some(v=>text(v)))continue;
    if(!module||!content)throw Error('供货条目缺少模块或内容，保留工作台原数据');
    supply.push({module,content,note,quantity:text(row[6])+text(row[7]),supplier:text(row[8])});
   }
