@@ -27,10 +27,27 @@ export async function projectCorePushRoute(request,env){
   if(stored?.syncVersion>=stamp){if(stored.syncVersion===stamp&&stored.syncHash===hash)return reply({ok:true,skipped:true});return reply({error:'此同步已过期，原数据已保留'},409);}
   // Sheet IDs survive source code edits; a renumber is not a project deletion.
   const incomingSheets=new Set(payload.items.map(item=>item.sourceSheetId)),incomingCodes=new Set(payload.items.map(item=>item.projectCode));
-  if(stored?.items?.some(item=>Number.isInteger(item.sourceSheetId)?!incomingSheets.has(item.sourceSheetId):!incomingCodes.has(item.projectCode)))return reply({error:'源表缺少已有项目，请核对原表后重试；原数据已保留'},409);
+  // Archive approval is deployment configuration, never inferred from a missing source tab.
+  // Preserve the exact last snapshot of each approved archived sheet in the same atomic write.
+  let archiveIds;try{archiveIds=JSON.parse(env.PROJECT_CORE_ARCHIVED_SHEET_IDS||'[]');}catch{return reply({error:'归档配置不正确，原数据已保留'},409);}
+  if(!Array.isArray(archiveIds)||archiveIds.length>200||archiveIds.some(id=>!Number.isSafeInteger(id)||id<0)||new Set(archiveIds).size!==archiveIds.length)return reply({error:'归档配置不正确，原数据已保留'},409);
+  const archived=stored?.archivedItems??[];
+  if(!Array.isArray(archived)||archived.some(item=>!Number.isSafeInteger(item?.sourceSheetId)))return reply({error:'历史归档格式异常，原数据已保留'},409);
+  const knownIds=new Set([...(stored?.items||[]),...archived].map(item=>item.sourceSheetId));
+  if(archiveIds.some(id=>!knownIds.has(id)||incomingSheets.has(id)))return reply({error:'归档配置与源表不一致，原数据已保留'},409);
+  const permitted=new Set(archiveIds),retained=archived.slice();
+  for(const item of stored?.items||[]){
+   const missing=Number.isInteger(item.sourceSheetId)?!incomingSheets.has(item.sourceSheetId):!incomingCodes.has(item.projectCode);
+   if(!missing)continue;
+   if(!permitted.has(item.sourceSheetId))return reply({error:'源表缺少已有项目，请核对原表后重试；原数据已保留'},409);
+   retained.push(item);
+  }
+  // An archived identity must not silently become active or be reused for another project.
+  if(retained.some(item=>incomingSheets.has(item.sourceSheetId)||incomingCodes.has(item.projectCode))||new Set(retained.map(item=>item.sourceSheetId)).size!==retained.length||new Set(retained.map(item=>item.projectCode)).size!==retained.length)return reply({error:'归档项目与有效项目冲突，原数据已保留'},409);
+  if(retained.length)payload.archivedItems=retained;
   Object.assign(payload,{syncMode:'apps-script',syncVersion:stamp,syncHash:hash,lastSyncedAt:new Date().toISOString(),automationInstalled:source.automationInstalled});
   const result=await env.DB.prepare('INSERT INTO project_core_information (id,payload) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload WHERE project_core_information.payload=? AND COALESCE(json_extract(project_core_information.payload,\'$.syncVersion\'),0)<?').bind(JSON.stringify(payload),previous?.payload||'',stamp).run();
   if(!result.meta?.changes)return reply({error:'数据已更新，请重新同步；原数据已保留'},409);
-  return reply({ok:true,count:payload.items.length,syncedAt:payload.lastSyncedAt});
+  return reply({ok:true,count:payload.items.length,archivedCount:retained.length,syncedAt:payload.lastSyncedAt});
  }catch{return reply({error:'同步保存失败，原数据已保留，请重试'},503);}
 }
